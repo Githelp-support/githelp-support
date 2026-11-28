@@ -282,7 +282,7 @@ export default function InviteAcceptancePage() {
         return (
             <div className="min-h-screen flex items-center justify-center bg-page-muted p-4">
                 <Card className="w-full max-w-md">
-                    <CardHeader>
+                    <CardHeader className="max-sm:px-4">
                         <div className="flex items-center gap-3 mb-2">
                             <Icon name="fi-rr-cross-circle" size={6} className="text-red-500" />
                             <CardTitle>Invalid invite link</CardTitle>
@@ -291,7 +291,7 @@ export default function InviteAcceptancePage() {
                             {error || "This invite link is invalid or has expired."}
                         </CardDescription>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="max-sm:px-4">
                         <Link href="/">
                             <Button variant="outline" className="w-full">Go to homepage</Button>
                         </Link>
@@ -317,14 +317,14 @@ export default function InviteAcceptancePage() {
         return (
             <div className="min-h-screen flex items-center justify-center bg-page-muted p-4">
                 <Card className="w-full max-w-md">
-                    <CardHeader>
+                    <CardHeader className="max-sm:px-4">
                         <div className="flex flex-col items-start gap-4 mb-2 text-left">
                             <Icon name="fi-rr-check-circle" size={6} className="text-green-600" />
                             <CardTitle>{title}</CardTitle>
                         </div>
                         <CardDescription className="text-left">{description}</CardDescription>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="max-sm:px-4">
                         <Link href="/">
                             <Button variant="brand" className="w-full">
                                 Go to dashboard
@@ -353,13 +353,13 @@ export default function InviteAcceptancePage() {
     return (
         <div className="min-h-screen flex items-center justify-center bg-page-muted p-4">
             <Card className="w-full max-w-md">
-                <CardHeader className="text-center">
+                <CardHeader className="text-center max-sm:px-4">
                     <CardTitle className="text-2xl font-medium">You&apos;ve been invited!</CardTitle>
                     <CardDescription className="text-sm mt-2">
                         Join {project?.name ?? "this project"} {inviteTypeLabel}
                     </CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="space-y-4 max-sm:px-4">
                     {!isAuthenticated ? (
                         <>
                             <p className="text-sm text-muted-foreground text-center">

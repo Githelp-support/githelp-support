@@ -194,7 +194,7 @@ export function NotificationChannelsManager({
 
       {showForm ? (
         <div className="mt-4 p-4 border border-border rounded-lg space-y-3">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 max-sm:grid-cols-1 gap-3">
             <div>
               <Label className="text-xs mb-1 block font-medium">Type</Label>
               <Select value={type} onValueChange={(value) => setType(value as ChannelType)}>

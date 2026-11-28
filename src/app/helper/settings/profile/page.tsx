@@ -170,7 +170,7 @@ export default function HelperProfilePage() {
     return (
       <div className="flex-1 flex flex-col overflow-hidden">
         <Header title="My profile" subtitle="Helper profile for the selected project" />
-        <main className="flex-1 overflow-auto px-14 pt-3.5 pb-10">
+        <main className="flex-1 overflow-auto px-14 max-md:px-6 pt-3.5 pb-10">
           <div className="max-w-3xl divide-y divide-border-subtle">
             <p className="text-muted-foreground">Select a project to view and edit your helper profile.</p>
           </div>
@@ -183,7 +183,7 @@ export default function HelperProfilePage() {
     return (
       <div className="flex-1 flex flex-col overflow-hidden">
         <Header title="My profile" subtitle="Helper profile for the selected project" />
-        <main className="flex-1 overflow-auto px-14 pt-3.5 pb-10">
+        <main className="flex-1 overflow-auto px-14 max-md:px-6 pt-3.5 pb-10">
           <div className="max-w-3xl divide-y divide-border-subtle">
             <p className="text-sm text-left pl-2 text-muted-foreground">You are not registered as a helper in this project.</p>
           </div>
@@ -196,7 +196,7 @@ export default function HelperProfilePage() {
     return (
       <div className="flex-1 flex flex-col overflow-hidden">
         <Header title="My profile" subtitle="Helper profile" />
-        <main className="flex-1 overflow-auto px-14 pt-3.5 pb-10">
+        <main className="flex-1 overflow-auto px-14 max-md:px-6 pt-3.5 pb-10">
           <ListSkeleton rows={4} avatar={false} badge={false} className="max-w-3xl divide-y-0" />
         </main>
       </div>
@@ -205,7 +205,7 @@ export default function HelperProfilePage() {
 
   const displayName = helperData.user?.name || "Unknown"
   const profileName = (
-    <div className="flex items-center gap-4">
+    <div className="flex items-center gap-4 max-sm:flex-wrap">
       <h1 className="text-base font-subtitle text-foreground">{displayName}</h1>
       <CategoryBadge category={category} label={categoryLabel} />
     </div>
@@ -215,7 +215,7 @@ export default function HelperProfilePage() {
     <div className="flex-1 flex flex-col overflow-hidden">
       <Header title="My profile" subtitle="View and edit your helper details" />
 
-      <main className="flex-1 overflow-auto px-14 pt-3.5 pb-10">
+      <main className="flex-1 overflow-auto px-14 max-md:px-6 pt-3.5 pb-10">
         <div className="max-w-3xl">
           {/* Profile header */}
           <div className="mb-8">
@@ -240,7 +240,7 @@ export default function HelperProfilePage() {
               <h2 className="text-base font-subtitle text-foreground">Contact information</h2>
             </div>
             <div className="space-y-4">
-              <div className="flex gap-5">
+              <div className="flex gap-5 max-sm:flex-col">
                 <FormField label="Display name" className="flex-1 max-w-md">
                   <Input
                     value={name}
@@ -249,7 +249,7 @@ export default function HelperProfilePage() {
                     className="bg-background"
                   />
                 </FormField>
-                <FormField label="GitHub username" className="flex-1 max-w-md pl-5">
+                <FormField label="GitHub username" className="flex-1 max-w-md pl-5 max-sm:pl-0">
                   <div className="flex items-center gap-2">
                     <GithubIcon className="w-5 h-5 text-muted-foreground shrink-0" />
                     {gitHubConnected ? (

@@ -93,13 +93,13 @@ export default function JoinProjectPage() {
     return (
         <div className="min-h-screen flex items-center justify-center bg-muted/50 p-4">
             <Card className="w-full max-w-lg py-7 gap-6">
-                <CardHeader className="px-7">
+                <CardHeader className="px-7 max-sm:px-4">
                     <CardTitle className="text-2xl font-medium">Join an existing project</CardTitle>
                     <CardDescription>
                         Enter a project ID, or connect with GitHub to find projects you&apos;ve contributed to that are registered in the system.
                     </CardDescription>
                 </CardHeader>
-                <CardContent className="px-7 space-y-6">
+                <CardContent className="px-7 max-sm:px-4 space-y-6">
                     <div className="space-y-2">
                         <Label htmlFor="project-id" className="text-ui font-semibold">Project ID or Slug</Label>
                         <div className="flex gap-2">
@@ -159,7 +159,7 @@ export default function JoinProjectPage() {
                                         return (
                                             <div
                                                 key={project.project_id}
-                                                className="flex items-center justify-between p-3 rounded-lg border border-border bg-card"
+                                                className="flex items-center justify-between max-sm:gap-3 p-3 rounded-lg border border-border bg-card"
                                             >
                                                 <div className="min-w-0 flex-1">
                                                     <div className="font-medium truncate">{project.name}</div>

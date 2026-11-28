@@ -821,7 +821,7 @@ export default function PaymentSettingsPage() {
                         content="A fixed fee charged when a helper claims a ticket, added on top of any per-minute cost."
                       />
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch">
                       <Input
                         type="number"
                         min={0}
@@ -832,7 +832,7 @@ export default function PaymentSettingsPage() {
                         onChange={(e) => setStartPrice(e.target.value)}
                         aria-invalid={!!priceErrors.start}
                         className={cn(
-                          "w-[230px] text-right pr-1 border-border-control [&::-webkit-inner-spin-button]:ml-1.5 [&::-webkit-outer-spin-button]:ml-1.5",
+                          "w-[230px] max-sm:w-full text-right pr-1 border-border-control [&::-webkit-inner-spin-button]:ml-1.5 [&::-webkit-outer-spin-button]:ml-1.5",
                           priceErrors.start && "border-destructive"
                         )}
                         placeholder="10.00"
@@ -843,7 +843,7 @@ export default function PaymentSettingsPage() {
                   </div>
 
                   <div className="flex flex-wrap gap-10">
-                    <div className="flex flex-col gap-2">
+                    <div className="flex flex-col gap-2 max-sm:w-full">
                       <div className="flex items-center gap-2">
                         <span className="text-ui font-semibold text-foreground">Cost/minute - first 60 minutes</span>
                         <InfoTooltip
@@ -851,7 +851,7 @@ export default function PaymentSettingsPage() {
                           content="Per-minute rate for the first 60 minutes of support on a ticket."
                         />
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch">
                         <Input
                           type="number"
                           min={0}
@@ -862,7 +862,7 @@ export default function PaymentSettingsPage() {
                           onChange={(e) => setCostPerMinuteFirst60(e.target.value)}
                           aria-invalid={!!priceErrors.first60}
                           className={cn(
-                            "w-[230px] text-right pr-1 border-border-control [&::-webkit-inner-spin-button]:ml-1.5 [&::-webkit-outer-spin-button]:ml-1.5",
+                            "w-[230px] max-sm:w-full text-right pr-1 border-border-control [&::-webkit-inner-spin-button]:ml-1.5 [&::-webkit-outer-spin-button]:ml-1.5",
                             priceErrors.first60 && "border-destructive"
                           )}
                           placeholder="1.50"
@@ -872,7 +872,7 @@ export default function PaymentSettingsPage() {
                       {priceErrors.first60 && <p className="text-xs text-destructive">{priceErrors.first60}</p>}
                     </div>
 
-                    <div className="flex flex-col gap-2">
+                    <div className="flex flex-col gap-2 max-sm:w-full">
                       <div className="flex items-center gap-2">
                         <span className="text-ui font-semibold text-foreground">Cost/minute - after 60 minutes</span>
                         <InfoTooltip
@@ -880,7 +880,7 @@ export default function PaymentSettingsPage() {
                           content="Per-minute rate for support on a ticket after the first 60 minutes."
                         />
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch">
                         <Input
                           type="number"
                           min={0}
@@ -891,7 +891,7 @@ export default function PaymentSettingsPage() {
                           onChange={(e) => setCostPerMinuteAfter60(e.target.value)}
                           aria-invalid={!!priceErrors.after60}
                           className={cn(
-                            "w-[230px] text-right pr-1 border-border-control [&::-webkit-inner-spin-button]:ml-1.5 [&::-webkit-outer-spin-button]:ml-1.5",
+                            "w-[230px] max-sm:w-full text-right pr-1 border-border-control [&::-webkit-inner-spin-button]:ml-1.5 [&::-webkit-outer-spin-button]:ml-1.5",
                             priceErrors.after60 && "border-destructive"
                           )}
                           placeholder="1.00"
@@ -939,18 +939,18 @@ export default function PaymentSettingsPage() {
                 </p>
 
                 <div className="flex flex-wrap gap-10">
-                  <div className="flex flex-col gap-2">
+                  <div className="flex flex-col gap-2 max-sm:w-full">
                     <div className="flex items-center gap-2">
                       <span className="text-ui font-semibold text-foreground">Org-wide monthly cap</span>
                       <Icon name="fi-rr-info" className="text-muted-foreground" />
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch">
                       <Input
                         type="number"
                         value={orgMonthlyCap}
                         onChange={(e) => setOrgMonthlyCap(e.target.value)}
                         className={cn(
-                          "w-[230px] text-right pr-1 border-border"
+                          "w-[230px] max-sm:w-full text-right pr-1 border-border"
                         )}
                         placeholder="No cap"
                         disabled={!orgId}
@@ -959,18 +959,18 @@ export default function PaymentSettingsPage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-col gap-2">
+                  <div className="flex flex-col gap-2 max-sm:w-full">
                     <div className="flex items-center gap-2">
                       <span className="text-ui font-semibold text-foreground">Default per-user monthly cap</span>
                       <Icon name="fi-rr-info" className="text-muted-foreground" />
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch">
                       <Input
                         type="number"
                         value={defaultUserCap}
                         onChange={(e) => setDefaultUserCap(e.target.value)}
                         className={cn(
-                          "w-[230px] text-right pr-1 border-border"
+                          "w-[230px] max-sm:w-full text-right pr-1 border-border"
                         )}
                         placeholder="No cap"
                         disabled={!orgId}
@@ -1019,7 +1019,7 @@ export default function PaymentSettingsPage() {
                     payouts from support.
                   </p>
 
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 max-sm:flex-wrap">
                     <Button
                       className="w-fit px-5 py-2.5 text-ui font-medium bg-[#635bff] text-white hover:bg-[#5851e5]"
                       onClick={handleSetupPayouts}

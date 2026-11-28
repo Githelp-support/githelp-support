@@ -101,13 +101,13 @@ export default function LandingPageSettings() {
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       <Header title="Landing page" subtitle="Customize your landing page branding and resources" />
-      <main className="flex-1 px-8 pb-10 overflow-auto">
+      <main className="flex-1 px-8 max-md:px-6 pb-10 overflow-auto">
         <div className="max-w-4xl">
 
-          <div className="bg-background rounded-lg p-6 mb-1">
+          <div className="bg-background rounded-lg p-6 max-md:p-4 mb-1">
             <h2 className="text-base font-subtitle text-foreground mb-5">Your support page</h2>
             <p className="text-sm leading-normal tracking-tight text-text-muted">Share this link with your users to access support</p>
-            <div className="flex items-center gap-2 mt-3">
+            <div className="flex items-center gap-2 mt-3 max-md:flex-wrap">
               <Link
                 href={
                   project?.slug
@@ -147,7 +147,7 @@ export default function LandingPageSettings() {
           {/* Resources Section */}
           <div className="space-y-1">
             {/* Add Resource Section */}
-              <div className="bg-background rounded-lg p-6">
+              <div className="bg-background rounded-lg p-6 max-md:p-4">
                 <h2 className="text-base font-subtitle text-foreground mb-5">Add resource</h2>
 
                 <div className="space-y-4">
@@ -186,7 +186,7 @@ export default function LandingPageSettings() {
               </div>
 
               {/* Resources List Section */}
-              <div className="bg-background rounded-lg p-6">
+              <div className="bg-background rounded-lg p-6 max-md:p-4">
                 <h2 className="text-base font-subtitle text-foreground mb-5">Resources</h2>
 
                 {resourcesLoading ? (
@@ -198,14 +198,14 @@ export default function LandingPageSettings() {
                     {resources.map((resource) => (
                       <div
                         key={resource.id}
-                        className="flex items-center justify-between p-4 border border-border rounded-lg hover:bg-page-muted transition-colors"
+                        className="flex items-center justify-between max-md:gap-2 p-4 max-md:p-3 border border-border rounded-lg hover:bg-page-muted transition-colors"
                       >
-                        <div className="flex-1">
+                        <div className="flex-1 max-md:min-w-0">
                           <div className="flex items-center gap-2">
-                            <h3 className="text-sm font-medium text-foreground">{resource.name}</h3>
+                            <h3 className="text-sm font-medium text-foreground max-md:truncate">{resource.name}</h3>
                             <Icon name="fi-rr-arrow-up-right-from-square" size={3} className="text-text-tertiary" />
                           </div>
-                          <p className="text-xs text-text-tertiary mt-1">{resource.url}</p>
+                          <p className="text-xs text-text-tertiary mt-1 max-md:truncate">{resource.url}</p>
                         </div>
                         <Button
                           variant="ghost"

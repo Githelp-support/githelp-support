@@ -128,14 +128,14 @@ export default function SLAsPage() {
         />
 
         {/* Content */}
-        <main className="flex-1 px-14 pt-3.5 pb-10 overflow-y-auto">
+        <main className="flex-1 px-14 max-md:px-6 pt-3.5 pb-10 overflow-y-auto">
           {/* Filter tabs */}
           <div className="mb-6">
             <div className="flex gap-1">
               <button
                 type="button"
                 onClick={() => setCurrentFilter("active")}
-                className={`px-6 py-2 text-sm font-medium transition-colors border-b-2 cursor-pointer ${
+                className={`px-6 max-md:px-3 py-2 text-sm font-medium max-md:whitespace-nowrap transition-colors border-b-2 cursor-pointer ${
                   currentFilter === "active"
                     ? "text-brand-primary border-brand-primary"
                     : "text-muted-foreground border-transparent hover:text-foreground"
@@ -146,7 +146,7 @@ export default function SLAsPage() {
               <button
                 type="button"
                 onClick={() => setCurrentFilter("deactivated")}
-                className={`px-6 py-2 text-sm font-medium transition-colors border-b-2 cursor-pointer ${
+                className={`px-6 max-md:px-3 py-2 text-sm font-medium max-md:whitespace-nowrap transition-colors border-b-2 cursor-pointer ${
                   currentFilter === "deactivated"
                     ? "text-brand-primary border-brand-primary"
                     : "text-muted-foreground border-transparent hover:text-foreground"
@@ -157,7 +157,7 @@ export default function SLAsPage() {
               <button
                 type="button"
                 onClick={() => setCurrentFilter("archived")}
-                className={`px-6 py-2 text-sm font-medium transition-colors border-b-2 cursor-pointer ${
+                className={`px-6 max-md:px-3 py-2 text-sm font-medium max-md:whitespace-nowrap transition-colors border-b-2 cursor-pointer ${
                   currentFilter === "archived"
                     ? "text-brand-primary border-brand-primary"
                     : "text-muted-foreground border-transparent hover:text-foreground"
@@ -171,8 +171,8 @@ export default function SLAsPage() {
           </div>
 
           {/* Search and Create button */}
-          <div className="mb-6 flex items-center justify-between">
-            <div className="relative max-w-md">
+          <div className="mb-6 flex items-center justify-between max-md:flex-wrap max-md:gap-2">
+            <div className="relative max-w-md max-sm:w-full">
               <Icon name="fi-rr-search" className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder="Search"

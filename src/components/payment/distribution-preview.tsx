@@ -193,7 +193,7 @@ export function DistributionPreview({
               className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-sm"
             >
               {/* One line always: the card is sized so label, button and a three-digit amount fit. */}
-              <span className="pl-2.5 text-muted-foreground whitespace-nowrap">
+              <span className="pl-2.5 text-muted-foreground whitespace-nowrap max-sm:truncate">
                 {label}
                 {info && <StripeFeeInfo />}
               </span>

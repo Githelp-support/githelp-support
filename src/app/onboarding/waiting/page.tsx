@@ -112,13 +112,13 @@ export default function WaitingPage() {
         return (
             <div className="min-h-screen flex items-center justify-center bg-muted/50 p-4">
                 <Card className="w-full max-w-md">
-                    <CardHeader>
+                    <CardHeader className="max-sm:px-4">
                         <CardTitle className="text-2xl font-medium">Create a new project</CardTitle>
                         <CardDescription>
                             Give your project a name to get started
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-4">
+                    <CardContent className="space-y-4 max-sm:px-4">
                         <div className="space-y-2">
                             <Label htmlFor="project-name">Project name</Label>
                             <Input
@@ -136,7 +136,7 @@ export default function WaitingPage() {
                                 className="w-full"
                             />
                         </div>
-                        <div className="flex gap-3">
+                        <div className="flex gap-3 max-sm:flex-wrap">
                             <Button
                                 onClick={() => setShowCreateForm(false)}
                                 variant="outline"
@@ -169,17 +169,17 @@ export default function WaitingPage() {
     return (
         <div className="min-h-screen flex items-center justify-center bg-muted/50 p-4">
             <Card className="w-full max-w-2xl">
-                <CardHeader className="text-center">
+                <CardHeader className="text-center max-sm:px-4">
                     <CardTitle className="text-2xl font-medium">You&apos;re all set up!</CardTitle>
                     <CardDescription className="text-base mt-2">
                         You&apos;ve completed onboarding, but you&apos;re not a member of any project yet. Here are your options:
                     </CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                    <div className="bg-muted/50 rounded-lg p-6 border border-border">
-                        <div className="flex items-start gap-4">
+                <CardContent className="space-y-4 max-sm:px-4">
+                    <div className="bg-muted/50 rounded-lg p-6 max-sm:p-4 border border-border">
+                        <div className="flex items-start gap-4 max-sm:gap-3">
                             <Icon name="fi-rr-envelope" size={6} className="text-brand-primary mt-1 flex-shrink-0" />
-                            <div className="flex-1">
+                            <div className="flex-1 max-sm:min-w-0">
                                 <h3 className="font-subtitle text-lg text-foreground mb-2">
                                     {onboardingStatus?.hasPendingRequest ? "Waiting for approval" : "Wait for an invite"}
                                 </h3>
@@ -205,10 +205,10 @@ export default function WaitingPage() {
                         </div>
                     </div>
 
-                    <div className="bg-muted/50 rounded-lg p-6 border border-border">
-                        <div className="flex items-start gap-4">
+                    <div className="bg-muted/50 rounded-lg p-6 max-sm:p-4 border border-border">
+                        <div className="flex items-start gap-4 max-sm:gap-3">
                             <Icon name="fi-rr-users" size={6} className="text-brand-primary mt-1 flex-shrink-0" />
-                            <div className="flex-1">
+                            <div className="flex-1 max-sm:min-w-0">
                                 <h3 className="font-subtitle text-lg text-foreground mb-2">Request to become a member</h3>
                                 <p className="text-sm text-muted-foreground mb-4">
                                     Visit a project&apos;s landing page and request to become a helper. You&apos;ll need the project ID or landing page URL from a project admin.
@@ -223,10 +223,10 @@ export default function WaitingPage() {
                         </div>
                     </div>
 
-                    <div className="bg-muted/50 rounded-lg p-6 border border-border">
-                        <div className="flex items-start gap-4">
+                    <div className="bg-muted/50 rounded-lg p-6 max-sm:p-4 border border-border">
+                        <div className="flex items-start gap-4 max-sm:gap-3">
                             <Icon name="fi-rr-plus" size={6} className="text-brand-primary mt-1 flex-shrink-0" />
-                            <div className="flex-1">
+                            <div className="flex-1 max-sm:min-w-0">
                                 <h3 className="font-subtitle text-lg text-foreground mb-2">Create a new project</h3>
                                 <p className="text-sm text-muted-foreground mb-4">
                                     Start your own project and invite helpers to join you.

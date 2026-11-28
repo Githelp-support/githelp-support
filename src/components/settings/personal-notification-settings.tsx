@@ -99,7 +99,7 @@ export function PersonalNotificationSettings({ emailGroups }: PersonalNotificati
         <div className="divide-y divide-border-subtle rounded-lg border border-border-subtle">
           {emailGroups.map((group) => (
             <div key={group.key} className="flex items-center justify-between gap-4 px-4 py-4">
-              <div>
+              <div className="min-w-0">
                 <Label
                   htmlFor={`email-${group.key}`}
                   className="text-sm text-muted-foreground cursor-pointer"

@@ -70,7 +70,7 @@ export default function BrandingSettingsPage() {
     <>
       <div className="flex-1 flex flex-col overflow-hidden">
         <Header title="Branding" subtitle="Customize your project logo and primary color" />
-        <main className="flex-1 px-14 pt-2 pb-10 overflow-auto">
+        <main className="flex-1 px-14 max-md:px-6 pt-2 pb-10 overflow-auto">
           <div className="max-w-3xl divide-y divide-border-subtle">
             <div className="max-w-4xl space-y-6">
               {/* Logo Upload Section */}
@@ -83,7 +83,7 @@ export default function BrandingSettingsPage() {
                   <Label className="text-sm leading-normal tracking-tight text-text-muted">
                     Project logo
                   </Label>
-                  <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-4 max-sm:flex-col max-sm:items-start">
                     {brandingData?.logo_url ? (
                       <div className="relative w-32 h-32 border-2 border-border-subtle rounded-lg overflow-hidden">
                         <Image

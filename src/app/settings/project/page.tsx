@@ -155,7 +155,7 @@ export default function ProjectSettingsPage() {
     return (
       <div className="flex-1 flex flex-col overflow-hidden">
         <Header title="Project Settings" subtitle="Manage keywords and help categories" />
-        <main className="flex-1 px-14 pt-2 pb-10 overflow-y-auto">
+        <main className="flex-1 px-14 max-md:px-6 pt-2 pb-10 overflow-y-auto">
           <div className="max-w-3xl divide-y divide-border-subtle">
             <p className="text-muted-foreground">Select a project to manage its keywords and help categories.</p>
           </div>
@@ -167,7 +167,7 @@ export default function ProjectSettingsPage() {
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       <Header title="Project Settings" subtitle="Manage keywords and help categories for your project" />
-      <main className="flex-1 px-14 pt-2 pb-10 overflow-y-auto">
+      <main className="flex-1 px-14 max-md:px-6 pt-2 pb-10 overflow-y-auto">
         <div className="max-w-3xl divide-y divide-border-subtle">
           <div className="max-w-4xl space-y-4">
             {/* Admins */}
@@ -213,7 +213,7 @@ export default function ProjectSettingsPage() {
                 <div className="space-y-4">
                   <div>
                     <p className="text-ui font-semibold text-foreground mb-2">Promote an existing helper</p>
-                    <div className="flex gap-2">
+                    <div className="flex gap-2 max-sm:flex-wrap">
                       <Select
                         value={promoteHelperId}
                         onValueChange={setPromoteHelperId}
@@ -256,7 +256,7 @@ export default function ProjectSettingsPage() {
 
                   <div>
                     <p className="text-ui font-semibold text-foreground mb-2">Invite a new admin</p>
-                    <div className="flex gap-2">
+                    <div className="flex gap-2 max-sm:flex-wrap">
                       <Input
                         type="email"
                         placeholder="email@example.com (optional)"
@@ -307,7 +307,7 @@ export default function ProjectSettingsPage() {
                   Keywords help categorize tickets and let helpers indicate which topics they can help with.
                 </p>
 
-                <div className="flex gap-2 mb-9">
+                <div className="flex gap-2 max-sm:flex-wrap mb-9">
                   <Input
                     placeholder="Add a keyword (e.g. Events, Kafka, React)"
                     value={newKeyword}
@@ -367,7 +367,7 @@ export default function ProjectSettingsPage() {
                   Help categories classify ticket types (e.g. Bug, Best practice, Documentation).
                 </p>
 
-                <div className="flex gap-2 mb-9">
+                <div className="flex gap-2 max-sm:flex-wrap mb-9">
                   <Input
                     placeholder="Add a category (e.g. Bug, Documentation)"
                     value={newCategory}

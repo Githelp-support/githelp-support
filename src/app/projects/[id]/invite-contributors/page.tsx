@@ -259,7 +259,7 @@ export default function InviteContributorsPage() {
         return (
             <div className="h-full flex justify-center overflow-y-auto bg-muted/50 px-4 py-8">
                 <Card className="my-auto w-full max-w-md">
-                    <CardHeader>
+                    <CardHeader className="max-sm:px-4">
                         <div className="flex items-center gap-3 mb-2">
                             <Icon name="fi-rr-shield-exclamation" size={6} className="text-status-warning-text" />
                             <CardTitle>{project ? "Not authorized" : "Project not found"}</CardTitle>
@@ -270,7 +270,7 @@ export default function InviteContributorsPage() {
                                 : "This project does not exist or you do not have access to it."}
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="flex gap-3">
+                    <CardContent className="flex gap-3 max-sm:flex-wrap max-sm:px-4">
                         {project && (
                             <Button variant="outline" asChild className="flex-1">
                                 <Link href={`/projects/${projectId}`}>Back to project</Link>
@@ -317,7 +317,7 @@ export default function InviteContributorsPage() {
                     />
                 )}
 
-                <CardContent className="flex flex-wrap items-center gap-3 pt-2.5">
+                <CardContent className="flex flex-wrap items-center gap-3 pt-2.5 max-sm:px-4">
                     {step === "links" ? (
                         <>
                             <Button variant="outline" onClick={() => goToStep("contributors")}>
