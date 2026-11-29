@@ -9,7 +9,8 @@ import { Icon } from "@/components/ui/icon"
 import { Card, CardContent } from "@/components/ui/card"
 import { Header } from "@/components/layout/header"
 import { OnboardingChecklist } from "@/components/onboarding/onboarding-checklist"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { FilterSelect } from "@/components/ui/filter-select"
+import { SelectItem } from "@/components/ui/select"
 import { TabSelector } from "@/components/ui/tab-selector"
 import Link from "next/link"
 import { useProjectSelection } from "@/contexts/project-context"
@@ -191,20 +192,21 @@ export default function Dashboard() {
 
           {/* Filters */}
           <div className="flex gap-2">
-            <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
-              <SelectTrigger variant={selectedPeriod !== "all" ? "neutral" : "outline"} className="w-44">
-                <SelectValue placeholder="Choose period" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All</SelectItem>
-                <SelectItem value="current">Current month</SelectItem>
-                {months.map((month) => (
-                  <SelectItem key={month} value={month}>
-                    {month}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <FilterSelect
+              value={selectedPeriod}
+              onValueChange={setSelectedPeriod}
+              className="w-44"
+              clearLabel="Clear period filter"
+              placeholder="Choose period"
+            >
+              <SelectItem value="all">All</SelectItem>
+              <SelectItem value="current">Current month</SelectItem>
+              {months.map((month) => (
+                <SelectItem key={month} value={month}>
+                  {month}
+                </SelectItem>
+              ))}
+            </FilterSelect>
           </div>
         </div>
 

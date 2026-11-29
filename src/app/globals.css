@@ -12,6 +12,8 @@
   --color-text-secondary: var(--text-secondary);
   --color-surface-hover: var(--surface-hover);
   --color-surface-active: var(--surface-active);
+  --color-filter-active-bg: var(--filter-active-bg);
+  --color-filter-active-hover: var(--filter-active-hover);
   --color-border-control: var(--border-control);
   --color-border-avatar: var(--border-avatar);
   --color-status-success-bg: var(--status-success-bg);
@@ -458,6 +460,9 @@
   --bg-subtle: #f6f6f6;
   --surface-hover: rgba(0, 0, 0, 0.04);
   --surface-active: rgba(0, 0, 0, 0.08);
+  /* FilterSelect trigger while a filter is set: fill + border, and its hover */
+  --filter-active-bg: #edeef1;
+  --filter-active-hover: #e4e6ea;
   --support-header: #2d2a49;
   /* Motion tokens */
   --duration-fast: 120ms;
@@ -597,6 +602,9 @@
   --bg-subtle: #1e1e22;
   --surface-hover: rgba(255, 255, 255, 0.06);
   --surface-active: rgba(255, 255, 255, 0.1);
+  /* Same as the dark `neutral` select trigger (white at 5% / 10%) */
+  --filter-active-bg: rgba(255, 255, 255, 0.05);
+  --filter-active-hover: rgba(255, 255, 255, 0.1);
   --support-header: #1e1b34;
   /* Status badge colors – dark overrides */
   --status-success-bg: #1a3d33;

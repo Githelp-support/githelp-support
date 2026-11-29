@@ -5,7 +5,8 @@ import Link from "next/link"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { FilterSelect } from "@/components/ui/filter-select"
+import { SelectItem } from "@/components/ui/select"
 import { Header } from "@/components/layout/header"
 import { Icon } from "@/components/ui/icon"
 import { useTicketsWithDetails } from "@/hooks/useTicketsWithDetails"
@@ -387,55 +388,49 @@ export default function TicketsPage() {
 
         {/* Filters */}
         <div className="flex items-center gap-4 flex-wrap">
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger
-              variant={statusFilter !== "all" ? "neutral" : "outline"}
-              className="w-36"
-            >
-              <SelectValue placeholder="All Statuses" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Statuses</SelectItem>
-              <SelectItem value="available">Unclaimed</SelectItem>
-              <SelectItem value="in-progress">In Progress</SelectItem>
-              <SelectItem value="completed">Completed</SelectItem>
-            </SelectContent>
-          </Select>
+          <FilterSelect
+            value={statusFilter}
+            onValueChange={setStatusFilter}
+            className="w-36"
+            placeholder="All Statuses"
+            clearLabel="Clear status filter"
+          >
+            <SelectItem value="all">All Statuses</SelectItem>
+            <SelectItem value="available">Unclaimed</SelectItem>
+            <SelectItem value="in-progress">In Progress</SelectItem>
+            <SelectItem value="completed">Completed</SelectItem>
+          </FilterSelect>
 
-          <Select value={typeFilter} onValueChange={setTypeFilter}>
-            <SelectTrigger
-              variant={typeFilter !== "all" ? "neutral" : "outline"}
-              className="w-36"
-            >
-              <SelectValue placeholder="All Types" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Types</SelectItem>
-              {typeOptions.map((type) => (
-                <SelectItem
-                  key={type}
-                  value={type}
-                >
-                  {type}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <FilterSelect
+            value={typeFilter}
+            onValueChange={setTypeFilter}
+            className="w-36"
+            placeholder="All Types"
+            clearLabel="Clear type filter"
+          >
+            <SelectItem value="all">All Types</SelectItem>
+            {typeOptions.map((type) => (
+              <SelectItem
+                key={type}
+                value={type}
+              >
+                {type}
+              </SelectItem>
+            ))}
+          </FilterSelect>
 
-          <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-            <SelectTrigger
-              variant={priorityFilter !== "all" ? "neutral" : "outline"}
-              className="w-36"
-            >
-              <SelectValue placeholder="All Priority" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Priority</SelectItem>
-              <SelectItem value="high">High</SelectItem>
-              <SelectItem value="medium">Medium</SelectItem>
-              <SelectItem value="low">Low</SelectItem>
-            </SelectContent>
-          </Select>
+          <FilterSelect
+            value={priorityFilter}
+            onValueChange={setPriorityFilter}
+            className="w-36"
+            placeholder="All Priorities"
+            clearLabel="Clear priority filter"
+          >
+            <SelectItem value="all">All Priorities</SelectItem>
+            <SelectItem value="high">High</SelectItem>
+            <SelectItem value="medium">Medium</SelectItem>
+            <SelectItem value="low">Low</SelectItem>
+          </FilterSelect>
 
           <div className="ml-auto text-sm text-muted-foreground">
             {visibleTicketCount} ticket{visibleTicketCount !== 1 ? "s" : ""}

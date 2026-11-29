@@ -3,7 +3,8 @@
 import { useState, useMemo } from "react"
 import { formatDate } from "@/lib/format"
 import { Button } from "@/components/ui/button"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { FilterSelect } from "@/components/ui/filter-select"
+import { SelectItem } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Header } from "@/components/layout/header"
@@ -334,20 +335,21 @@ export default function ReportsSLAsPage() {
         <div className="max-w-7xl space-y-6">
           {/* Filters */}
           <div className="flex gap-2 mb-6">
-            <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
-              <SelectTrigger variant={selectedPeriod !== "all" ? "neutral" : "outline"} className="w-44">
-                <SelectValue placeholder="Choose period" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All</SelectItem>
-                <SelectItem value="current">Current month</SelectItem>
-                {monthOptions.map((month) => (
-                  <SelectItem key={month} value={month}>
-                    {month}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <FilterSelect
+              value={selectedPeriod}
+              onValueChange={setSelectedPeriod}
+              className="w-44"
+              clearLabel="Clear period filter"
+              placeholder="Choose period"
+            >
+              <SelectItem value="all">All</SelectItem>
+              <SelectItem value="current">Current month</SelectItem>
+              {monthOptions.map((month) => (
+                <SelectItem key={month} value={month}>
+                  {month}
+                </SelectItem>
+              ))}
+            </FilterSelect>
           </div>
 
           {/* Monthly Reports Table */}

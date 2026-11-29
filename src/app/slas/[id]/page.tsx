@@ -370,7 +370,7 @@ export default function SLADetailsPage({ params }: { params: Promise<{ id: strin
             Current month
           </Button>
           <Select value={timePeriod} onValueChange={setTimePeriod}>
-            <SelectTrigger variant="outline" className="w-36">
+            <SelectTrigger variant="filter" className="w-36">
               <SelectValue placeholder="Choose month" />
             </SelectTrigger>
             <SelectContent>

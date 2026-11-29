@@ -36,6 +36,12 @@ const selectTriggerVariants = cva(
           "bg-brand-primary/10 border border-brand-primary text-brand-primary [&_svg]:text-brand-primary [&_i]:text-brand-primary hover:bg-brand-primary hover:text-brand-foreground hover:[&_svg]:text-white hover:[&_i]:text-white dark:bg-brand-primary/20 dark:border-brand-primary dark:text-brand-primary dark:[&_svg]:text-brand-primary [&_i]:text-brand-primary dark:hover:bg-brand-primary dark:hover:text-brand-foreground dark:hover:[&_svg]:text-white hover:[&_i]:text-white",
         neutral:
           "bg-surface-hover border border-border-control text-foreground [&_svg]:text-foreground [&_i]:text-foreground hover:bg-surface-active dark:bg-white/5 dark:border-white/10 dark:hover:bg-white/10",
+        // Filter dropdowns (see FilterSelect). `data-active` marks a set filter,
+        // `data-clearable` hides the chevron while FilterSelect shows its × there.
+        // The active/open pairs are doubled up so they outrank the single-state
+        // rules whatever order the stylesheet emits them in.
+        filter:
+          "border-border bg-card text-foreground font-normal hover:bg-muted data-[state=open]:border-text-chat-meta data-[active=true]:border-filter-active-bg data-[active=true]:bg-filter-active-bg data-[active=true]:font-medium data-[active=true]:hover:bg-filter-active-hover data-[active=true]:data-[state=open]:border-text-chat-meta data-[clearable=true]:[&_i]:invisible *:data-[slot=select-value]:block! *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate *:data-[slot=select-value]:text-left",
       },
       size: {
         default: "h-8",
@@ -66,7 +72,10 @@ function SelectTrigger({
     >
       {children}
       <SelectPrimitive.Icon asChild>
-        <Icon name="fi-rr-angle-small-down" className="opacity-50" />
+        <Icon
+          name="fi-rr-angle-small-down"
+          className={variant === "filter" ? "text-text-chat-meta" : "opacity-50"}
+        />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   )
