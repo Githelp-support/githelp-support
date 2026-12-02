@@ -1006,16 +1006,16 @@ export default function TicketDetailPage() {
     return (
       <div className="flex-1 flex flex-col overflow-hidden bg-bg-subtle">
         <div className="relative z-10">
-          <Header variant="chat" title="Ticket" showBackButton={true} />
+          <Header variant="chat" title="Ticket 404" showBackButton={true} />
         </div>
         <main className="flex-1 overflow-y-auto">
-          <div className="max-w-3xl mx-auto px-6 py-12">
-            <div className="bg-card rounded-lg p-8 shadow-sm border border-border-subtle">
-              <h1 className="text-2xl font-medium text-foreground mb-2">
-                Ticket not found or you don&apos;t have access
+          <div className="max-w-3xl mx-auto px-6 pt-37.5 pb-12">
+            <div className="bg-card rounded-lg p-8 shadow-sm border border-border-subtle text-center">
+              <h1 className="text-xl font-medium text-foreground mb-2">
+                Ticket not found
               </h1>
-              <p className="text-muted-foreground mb-6">
-                This ticket may have been removed, or it belongs to a project you are not a member of.
+              <p className="text-sm text-muted-foreground mb-6">
+                This ticket may have been deleted, or it belongs to a project you are not a member of.
               </p>
               <NextLink href="/tickets">
                 <Button variant="default" size="sm">
