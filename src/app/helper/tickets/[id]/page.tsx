@@ -1010,7 +1010,7 @@ export default function TicketDetailPage() {
         </div>
         <main className="flex-1 overflow-y-auto">
           <div className="max-w-3xl mx-auto px-6 pt-37.5 pb-12">
-            <div className="bg-card rounded-lg p-8 shadow-sm border border-border-subtle text-center">
+            <div className="bg-card rounded-lg p-8 shadow-sm border border-border-subtle text-left">
               <h1 className="text-xl font-medium text-foreground mb-2">
                 Ticket not found
               </h1>
