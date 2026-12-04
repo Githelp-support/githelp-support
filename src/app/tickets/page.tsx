@@ -296,7 +296,7 @@ export default function TicketsPage() {
     <div className="flex-1 flex flex-col overflow-hidden">
       <Header title="Tickets" subtitle="Manage and track support tickets" />
 
-      <main className="flex-1 px-14 pt-6 pb-10 space-y-6 overflow-y-auto">
+      <main className="flex-1 px-14 max-md:px-6 pt-6 pb-10 space-y-6 overflow-y-auto">
         {/* Stats Cards */}
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
           <button
@@ -390,7 +390,7 @@ export default function TicketsPage() {
           <Select value={statusFilter} onValueChange={setStatusFilter}>
             <SelectTrigger
               variant={statusFilter !== "all" ? "neutral" : "outline"}
-              className="w-36"
+              className="w-36 max-sm:w-full"
             >
               <SelectValue placeholder="All Statuses" />
             </SelectTrigger>
@@ -405,7 +405,7 @@ export default function TicketsPage() {
           <Select value={typeFilter} onValueChange={setTypeFilter}>
             <SelectTrigger
               variant={typeFilter !== "all" ? "neutral" : "outline"}
-              className="w-36"
+              className="w-36 max-sm:w-full"
             >
               <SelectValue placeholder="All Types" />
             </SelectTrigger>
@@ -425,7 +425,7 @@ export default function TicketsPage() {
           <Select value={priorityFilter} onValueChange={setPriorityFilter}>
             <SelectTrigger
               variant={priorityFilter !== "all" ? "neutral" : "outline"}
-              className="w-36"
+              className="w-36 max-sm:w-full"
             >
               <SelectValue placeholder="All Priority" />
             </SelectTrigger>
@@ -535,7 +535,7 @@ export default function TicketsPage() {
                                 {rates == null ? (
                                   <p className="text-sm text-muted-foreground">{RATES_NOT_CONFIGURED}</p>
                                 ) : (
-                                <div className="grid grid-cols-3 gap-4">
+                                <div className="grid grid-cols-3 gap-4 max-sm:grid-cols-1">
                                   <div className="bg-card border border-border rounded-lg p-3">
                                     <p className="text-sm font-bold text-foreground mb-1 tabular-nums">{rates.startPrice}</p>
                                     <p className="text-xs text-muted-foreground">Start price (USD)</p>
@@ -738,7 +738,7 @@ export default function TicketsPage() {
                           {rates == null ? (
                             <p className="text-sm text-muted-foreground">{RATES_NOT_CONFIGURED}</p>
                           ) : (
-                          <div className="grid grid-cols-3 gap-4">
+                          <div className="grid grid-cols-3 gap-4 max-sm:grid-cols-1">
                             <div className="bg-card border border-border rounded-lg p-3">
                               <p className="text-sm font-bold text-foreground mb-1 tabular-nums">{rates.startPrice}</p>
                               <p className="text-xs text-muted-foreground">Start price (USD)</p>

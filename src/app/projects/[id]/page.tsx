@@ -118,7 +118,7 @@ export default function ProjectLandingPage() {
 
     if (!project) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-muted/50">
+            <div className="min-h-screen flex items-center justify-center bg-muted/50 max-sm:p-4">
                 <Card className="w-full max-w-md">
                     <CardHeader>
                         <CardTitle>Project not found</CardTitle>
@@ -140,11 +140,11 @@ export default function ProjectLandingPage() {
     const projectName = project.name
 
     return (
-        <div className="min-h-screen bg-muted/50 py-12 px-4">
+        <div className="min-h-screen bg-muted/50 py-12 max-sm:py-6 px-4">
             <div className="max-w-4xl mx-auto">
                 {/* Project Header */}
-                <div className="bg-card rounded-lg shadow-sm border border-border p-8 mb-8">
-                    <div className="flex items-center gap-6 mb-6">
+                <div className="bg-card rounded-lg shadow-sm border border-border p-8 max-sm:p-5 mb-8 max-sm:mb-4">
+                    <div className="flex items-center gap-6 mb-6 max-sm:flex-col max-sm:items-start max-sm:gap-4">
                         <div className="relative">
                             <div className="w-[82px] h-[82px] bg-card rounded-lg shadow-sm flex items-center justify-center overflow-hidden">
                                 {projectLogo ? (
@@ -167,15 +167,15 @@ export default function ProjectLandingPage() {
                                 )}
                             </div>
                         </div>
-                        <div className="flex-1">
-                            <h1 className="text-2xl font-medium text-foreground">{projectName}</h1>
+                        <div className="flex-1 max-sm:min-w-0 max-sm:max-w-full">
+                            <h1 className="text-2xl font-medium text-foreground max-sm:wrap-anywhere">{projectName}</h1>
                         </div>
                     </div>
 
                     {/* Request Helper Section */}
                     <div className="border-t border-border pt-6">
                         {hasRequested ? (
-                            <div className="bg-muted/50 rounded-lg p-6 border border-border">
+                            <div className="bg-muted/50 rounded-lg p-6 max-sm:p-4 border border-border">
                                 <div className="flex items-center gap-3 mb-2">
                                     <Icon name="fi-rr-check-circle" className="[--icon-size:19px] text-green-600" />
                                     <h3 className="font-subtitle text-lg text-foreground">Request submitted</h3>
@@ -227,7 +227,7 @@ export default function ProjectLandingPage() {
                 </div>
 
                 {/* Support Link */}
-                <div className="bg-card rounded-lg shadow-sm border border-border p-8">
+                <div className="bg-card rounded-lg shadow-sm border border-border p-8 max-sm:p-5">
                     <h3 className="font-subtitle text-lg text-foreground mb-4">Need support?</h3>
                     <p className="text-sm text-muted-foreground mb-4">
                         If you&apos;re looking for help with this project, visit the support page.

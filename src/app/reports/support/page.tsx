@@ -437,7 +437,7 @@ export default function ReportsSupportPage() {
     <button
       type="button"
       onClick={() => setActiveTab(tab)}
-      className={`px-6 py-2 text-sm font-medium transition-colors border-b-2 cursor-pointer ${
+      className={`px-6 max-md:px-3 py-2 text-sm font-medium max-md:whitespace-nowrap transition-colors border-b-2 cursor-pointer ${
         activeTab === tab ? "text-brand-primary border-brand-primary" : "text-muted-foreground border-transparent hover:text-foreground"
       }`}
     >
@@ -451,7 +451,7 @@ export default function ReportsSupportPage() {
     <div className="flex-1 flex flex-col overflow-hidden">
       <Header title="Reports and Payouts" subtitle="Your project's income per ticket, and what has been paid out to helpers." />
 
-      <main className="flex-1 px-14 pt-3.5 pb-10 overflow-y-auto">
+      <main className="flex-1 px-14 max-md:px-6 pt-3.5 pb-10 overflow-y-auto">
         <div className="space-y-6">
           <div className="mb-6">
             <div className="flex gap-1">
@@ -462,9 +462,9 @@ export default function ReportsSupportPage() {
             <div className="h-px bg-border" />
           </div>
 
-          <div className="flex gap-2 mb-6">
+          <div className="flex gap-2 mb-6 max-md:flex-wrap">
             <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
-              <SelectTrigger variant={selectedPeriod !== "all" ? "neutral" : "outline"} className="w-44">
+              <SelectTrigger variant={selectedPeriod !== "all" ? "neutral" : "outline"} className="w-44 max-sm:w-full">
                 <SelectValue placeholder="Choose period" />
               </SelectTrigger>
               <SelectContent>
@@ -477,7 +477,7 @@ export default function ReportsSupportPage() {
                 ))}
               </SelectContent>
             </Select>
-            <div className="ml-auto flex gap-2">
+            <div className="ml-auto flex gap-2 max-md:flex-wrap">
               <Button
                 variant="outline"
                 size="sm"

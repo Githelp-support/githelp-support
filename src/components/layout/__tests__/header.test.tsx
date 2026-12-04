@@ -35,4 +35,9 @@ describe("Header", () => {
     expect(banner.className).toContain("px-14")
     expect(banner.className).toContain("pt-7.5")
   })
+
+  it("steps the gutter down to 24px below md", () => {
+    render(<Header title="Helpers" />)
+    expect(screen.getByRole("banner").className).toContain("max-md:px-6")
+  })
 })

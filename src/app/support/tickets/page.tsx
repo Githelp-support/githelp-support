@@ -180,7 +180,7 @@ export default function SupportTicketsPage() {
           subtitle="View and manage your support requests"
         />
 
-        <main className="flex-1 overflow-y-auto px-14 pt-6 pb-10 space-y-6 bg-background">
+        <main className="flex-1 overflow-y-auto px-14 max-md:px-6 pt-6 pb-10 space-y-6 bg-background">
           <p className="text-sm text-muted-foreground">
             {isAuthenticated
               ? `${filteredTickets.length} ticket${filteredTickets.length !== 1 ? "s" : ""}`
@@ -207,8 +207,8 @@ export default function SupportTicketsPage() {
           {isAuthenticated && (
             <>
               {/* Filter Cards */}
-              <div className="flex items-end gap-4">
-                <div className="grid grid-cols-2 gap-4 flex-1 min-[1200px]:grid-cols-4">
+              <div className="flex items-end gap-4 max-md:flex-col max-md:items-stretch">
+                <div className="grid grid-cols-2 gap-4 flex-1 max-md:flex-none min-[1200px]:grid-cols-4">
                   <button
                     type="button"
                     onClick={() => setStatusFilter("in-progress")}

@@ -336,7 +336,7 @@ export default function UserReportsPage() {
     <div className="flex-1 flex flex-col overflow-hidden">
       <Header title="Reports and Payments" subtitle="Keep track of your support spending and payments." />
 
-      <main className="flex-1 overflow-auto px-14 pt-3.5 pb-10 space-y-6">
+      <main className="flex-1 overflow-auto px-14 max-md:px-6 pt-3.5 pb-10 space-y-6">
         {!isAuthenticated && !userLoading && (
           <Card>
             <CardContent className="p-6">
@@ -386,9 +386,9 @@ export default function UserReportsPage() {
             </div>
 
             {/* Filters */}
-            <div className="flex gap-2">
+            <div className="flex gap-2 max-md:flex-wrap">
               <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
-                <SelectTrigger variant={selectedPeriod !== "all" ? "neutral" : "outline"} className="w-44">
+                <SelectTrigger variant={selectedPeriod !== "all" ? "neutral" : "outline"} className="w-44 max-sm:w-full">
                   <SelectValue placeholder="Choose period" />
                 </SelectTrigger>
                 <SelectContent>

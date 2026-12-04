@@ -131,7 +131,7 @@ export default function ProfileSettingsPage() {
     return (
       <div className="flex-1 flex flex-col overflow-hidden">
         <Header title="My profile" subtitle="Helper profile for the selected project" />
-        <main className="flex-1 overflow-auto px-14 pt-3.5 pb-10">
+        <main className="flex-1 overflow-auto px-14 max-md:px-6 pt-3.5 pb-10">
           {userProfileHeader}
           <div className="max-w-3xl divide-y divide-border-subtle">
             <p className="text-muted-foreground">Select a project to view and edit your helper profile.</p>
@@ -145,7 +145,7 @@ export default function ProfileSettingsPage() {
     return (
       <div className="flex-1 flex flex-col overflow-hidden">
         <Header title="My profile" subtitle="Helper profile for the selected project" />
-        <main className="flex-1 overflow-auto px-14 pt-3.5 pb-10">
+        <main className="flex-1 overflow-auto px-14 max-md:px-6 pt-3.5 pb-10">
           {userProfileHeader}
           <div className="max-w-3xl divide-y divide-border-subtle">
             <p className="text-sm text-muted-foreground">You are not registered as a helper in this project.</p>
@@ -159,7 +159,7 @@ export default function ProfileSettingsPage() {
     return (
       <div className="flex-1 flex flex-col overflow-hidden">
         <Header title="My profile" subtitle="Helper profile" />
-        <main className="flex-1 overflow-auto px-14 pt-3.5 pb-10">
+        <main className="flex-1 overflow-auto px-14 max-md:px-6 pt-3.5 pb-10">
           <ListSkeleton rows={4} avatar={false} badge={false} className="max-w-3xl divide-y-0" />
         </main>
       </div>
@@ -173,7 +173,7 @@ export default function ProfileSettingsPage() {
     <div className="flex-1 flex flex-col overflow-hidden">
       <Header title="My profile" subtitle="View and edit your profile details" />
 
-      <main className="flex-1 overflow-auto px-14 pt-3.5 pb-10">
+      <main className="flex-1 overflow-auto px-14 max-md:px-6 pt-3.5 pb-10">
         <div className="max-w-3xl">
           {/* Profile header */}
           <div className="mb-8">
@@ -195,7 +195,7 @@ export default function ProfileSettingsPage() {
           <section className="py-6 first:pt-0">
             <h2 className="text-base font-subtitle text-foreground mb-4">Contact information</h2>
             <div className="space-y-4">
-              <div className="flex gap-5">
+              <div className="flex gap-5 max-sm:flex-col">
                 <FormField label="Display name" className="flex-1 max-w-md">
                   <Input
                     value={name}
@@ -204,7 +204,7 @@ export default function ProfileSettingsPage() {
                     className="bg-background"
                   />
                 </FormField>
-                <FormField label="GitHub username" className="flex-1 max-w-md pl-5">
+                <FormField label="GitHub username" className="flex-1 max-w-md pl-5 max-sm:pl-0">
                   <div className="flex items-center gap-2">
                     <GithubIcon className="w-5 h-5 text-muted-foreground shrink-0" />
                     {gitHubConnected ? (

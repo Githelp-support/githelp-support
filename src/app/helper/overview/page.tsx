@@ -76,7 +76,7 @@ export default function HelperOverviewPage() {
     <div className="flex-1 flex flex-col overflow-hidden">
       <Header title="Overview" subtitle="Stats and insight" />
 
-      <main className="flex-1 px-14 pt-6 pb-10 space-y-12 overflow-y-auto">
+      <main className="flex-1 px-14 max-md:px-6 pt-6 pb-10 space-y-12 overflow-y-auto">
         {/* Filters */}
         <div className="flex gap-2">
           <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
@@ -134,7 +134,7 @@ export default function HelperOverviewPage() {
 
         {/* Recent Tickets Table */}
         <div>
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center justify-between mb-3 max-md:flex-wrap max-md:gap-x-4 max-md:gap-y-1">
             <h2 className="text-base font-subtitle text-foreground">Recent tickets</h2>
             <Link href="/tickets" className="text-sm font-medium text-brand-primary hover:underline">
               View all tickets

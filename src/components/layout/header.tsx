@@ -40,7 +40,7 @@ interface HeaderProps {
 
 /**
  * The standard page header: title, optional subtitle and right-aligned actions,
- * sticky under the TopBar, with no divider and a 56px inset. Pages render it
+ * sticky under the TopBar, with no divider and a 56px inset (24px below md). Pages render it
  * themselves because it carries page-specific props; the Sidebar comes from
  * AppShell.
  */
@@ -84,13 +84,13 @@ export function Header({ title, subtitle, showBackButton = false, backButtonText
       ref={headerRef}
       className={cn(
         "sticky top-0 z-30 shrink-0",
-        isChat ? "flex h-15 items-center border-b border-border-subtle px-5" : "px-14 pt-7.5 pb-5",
+        isChat ? "flex h-15 items-center border-b border-border-subtle px-5" : "px-14 pt-7.5 pb-5 max-md:px-6 max-md:pt-5 max-md:pb-4",
         !backgroundColor && "bg-background",
         className,
       )}
       style={backgroundColor ? { backgroundColor } : undefined}
     >
-      <div className={cn("flex items-center justify-between gap-8", isChat && "w-full min-w-0")}>
+      <div className={cn("flex items-center justify-between gap-8", isChat ? "w-full min-w-0" : "max-md:flex-wrap max-md:gap-3")}>
         <div className={cn("flex min-w-0 gap-4", isChat ? "items-center" : "items-start")}>
           {showBackButton && (
             <button
@@ -146,7 +146,7 @@ export function Header({ title, subtitle, showBackButton = false, backButtonText
             )}
           </div>
         </div>
-        {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+        {actions && <div className={cn("flex shrink-0 items-center gap-2", !isChat && "max-md:shrink max-md:flex-wrap")}>{actions}</div>}
       </div>
     </header>
   )

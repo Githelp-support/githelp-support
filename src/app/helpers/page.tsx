@@ -481,10 +481,10 @@ export default function HelpersPage() {
         />
 
         {/* Content */}
-        <main className="flex-1 px-14 pt-6 pb-10 overflow-y-auto">
+        <main className="flex-1 px-14 max-md:px-6 pt-6 pb-10 overflow-y-auto">
           {/* Filter tabs and Add button */}
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex space-x-1">
+          <div className="flex items-center justify-between mb-6 max-md:flex-wrap max-md:gap-3">
+            <div className="flex space-x-1 max-md:flex-wrap max-md:gap-y-1">
               <Button
                 variant={selectedCategory === "All helpers" ? "neutral" : "ghost"}
                 size="sm"
@@ -534,7 +534,7 @@ export default function HelpersPage() {
                 Community
               </Button>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 max-md:flex-wrap">
               {showAddSelfAsHelper && (
                 <Button
                   variant="outline"
@@ -564,7 +564,7 @@ export default function HelpersPage() {
           {/* Controls */}
           <div className="space-y-4 mb-6">
             {/* Added/Requests dropdown and Search input - 50/50 split */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
               <Select value={currentView} onValueChange={(value) => handleViewChange(value as "added" | "requests" | "invited")}>
                 <SelectTrigger variant="outline" className="w-full">
                   <SelectValue />

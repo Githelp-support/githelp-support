@@ -102,7 +102,7 @@ export function CustomerChatIntro({
               </p>
             </div>
           ) : (
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-3 max-sm:grid-cols-1 gap-4">
             <div className="bg-card border border-border rounded-lg p-3">
               <p className="text-sm font-bold text-foreground mb-1 tabular-nums">{rates.startPrice}</p>
               <p className="text-xs text-text-chat-meta">Start price (USD)</p>
@@ -174,7 +174,7 @@ export function WelcomeMessageSkeleton() {
         </div>
         <div>
           <Skeleton className="mb-3 h-3.5 w-12" />
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-3 max-sm:grid-cols-1 gap-4">
             <Skeleton className="h-15.5 rounded-lg" />
             <Skeleton className="h-15.5 rounded-lg" />
             <Skeleton className="h-15.5 rounded-lg" />

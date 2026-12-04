@@ -302,7 +302,7 @@ export default function ReportsSLAsPage() {
         subtitle="Keep track of reports and transactions for your SLAs."
       />
 
-      <main className="flex-1 px-14 pt-3.5 pb-10 overflow-y-auto">
+      <main className="flex-1 px-14 max-md:px-6 pt-3.5 pb-10 overflow-y-auto">
         {/* Tab Navigation */}
         <div className="mb-6">
           <div className="flex gap-1">
@@ -333,9 +333,9 @@ export default function ReportsSLAsPage() {
 
         <div className="max-w-7xl space-y-6">
           {/* Filters */}
-          <div className="flex gap-2 mb-6">
+          <div className="flex gap-2 mb-6 max-md:flex-wrap">
             <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
-              <SelectTrigger variant={selectedPeriod !== "all" ? "neutral" : "outline"} className="w-44">
+              <SelectTrigger variant={selectedPeriod !== "all" ? "neutral" : "outline"} className="w-44 max-sm:w-full">
                 <SelectValue placeholder="Choose period" />
               </SelectTrigger>
               <SelectContent>

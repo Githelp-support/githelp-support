@@ -406,7 +406,7 @@ export default function HelperReportsPage() {
     <div className="flex-1 flex flex-col overflow-hidden">
       <Header title="Reports and Payouts" subtitle="Keep track of reports and transactions" />
 
-      <main className="flex-1 overflow-auto px-14 pt-3.5 pb-10 space-y-6">
+      <main className="flex-1 overflow-auto px-14 max-md:px-6 pt-3.5 pb-10 space-y-6">
         {/* Tab Navigation */}
         <div className="mb-6">
           <div className="flex gap-1">
@@ -437,9 +437,9 @@ export default function HelperReportsPage() {
         </div>
 
         {/* Filters */}
-        <div className="flex gap-2">
+        <div className="flex gap-2 max-md:flex-wrap">
           <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
-            <SelectTrigger variant={selectedPeriod !== "all" ? "neutral" : "outline"} className="w-44">
+            <SelectTrigger variant={selectedPeriod !== "all" ? "neutral" : "outline"} className="w-44 max-sm:w-full">
               <SelectValue placeholder="Choose period" />
             </SelectTrigger>
             <SelectContent>
@@ -452,7 +452,7 @@ export default function HelperReportsPage() {
               ))}
             </SelectContent>
           </Select>
-          <div className="ml-auto flex gap-2">
+          <div className="ml-auto flex gap-2 max-md:flex-wrap">
             <Button
               variant="outline"
               size="sm"

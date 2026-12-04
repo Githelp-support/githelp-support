@@ -67,7 +67,7 @@ export function ContributorsStep({
 
     return (
         <>
-            <CardHeader>
+            <CardHeader className="max-sm:px-4">
                 <CardTitle className="text-2xl font-medium">
                     Invite contributors as helpers
                 </CardTitle>
@@ -79,7 +79,7 @@ export function ContributorsStep({
                     From the Helpers page you can also invite helpers using email or invite link.
                 </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
+            <CardContent className="space-y-6 max-sm:px-4">
                 {!githubToken ? (
                     <p className="text-sm text-muted-foreground">
                         Connect with GitHub to see contributors.{" "}
@@ -164,7 +164,7 @@ export function ContributorsStep({
                                                         alt={c.login}
                                                         width={32}
                                                         height={32}
-                                                        className="rounded-full"
+                                                        className="rounded-full max-sm:shrink-0"
                                                     />
                                                     <div className="min-w-0">
                                                         <div className="flex items-center gap-2 min-w-0">

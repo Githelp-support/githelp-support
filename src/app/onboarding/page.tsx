@@ -406,7 +406,7 @@ export default function OnboardingPage() {
         return (
             <div className="min-h-screen flex items-center justify-center bg-muted/50 p-4">
                 <Card className="w-full max-w-2xl">
-                    <CardHeader className="text-center">
+                    <CardHeader className="text-center max-sm:px-4">
                         <CardTitle className="text-2xl font-medium">
                             {isAddingRole ? "Add a new role" : "Welcome to Githelp! How will you use it?"}
                         </CardTitle>
@@ -416,14 +416,14 @@ export default function OnboardingPage() {
                                 : "Pick the role that fits you best. You can always add another role later."}
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-4">
+                    <CardContent className="space-y-4 max-sm:px-4">
                         <RoleOptionCards
                             roles={roleOptions}
                             onSelect={handleChooseRole}
                             disabled={isCreating}
                             busyRole={isCreating ? "user" : null}
                             showIcons={!isAddingRole}
-                            className={isAddingRole ? "px-7" : undefined}
+                            className={isAddingRole ? "px-7 max-sm:px-4" : undefined}
                         />
                         {isAddingRole && (
                             <Button variant="ghost" className="w-full" onClick={() => router.push("/")}>
@@ -443,7 +443,7 @@ export default function OnboardingPage() {
         return (
             <div className="min-h-screen flex items-center justify-center bg-muted/50 p-4">
                 <Card className="w-full max-w-2xl">
-                    <CardHeader>
+                    <CardHeader className="max-sm:px-4">
                         <Button
                             variant="ghost"
                             size="sm"
@@ -460,7 +460,7 @@ export default function OnboardingPage() {
                                 : "We'll look for the project on Githelp so you can request to become a helper for it."}
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-4 pt-1">
+                    <CardContent className="space-y-4 pt-1 max-sm:px-4">
                         <div className="space-y-2">
                             <Label htmlFor="onboarding-project-name">Project name</Label>
                             <div className="relative">
@@ -550,7 +550,7 @@ export default function OnboardingPage() {
                             </p>
                         )}
 
-                        <div className="flex gap-3 pt-1">
+                        <div className="flex gap-3 pt-1 max-sm:flex-wrap">
                             <Button
                                 onClick={() => setStep("role")}
                                 variant="outline"
@@ -582,7 +582,7 @@ export default function OnboardingPage() {
         return (
             <div className="min-h-screen flex items-center justify-center bg-muted/50 p-4">
                 <Card className="w-full max-w-2xl">
-                    <CardHeader>
+                    <CardHeader className="max-sm:px-4">
                         <Button
                             variant="ghost"
                             size="sm"
@@ -597,14 +597,14 @@ export default function OnboardingPage() {
                                 logoUrl={selectedMatch.logo_url}
                                 projectName={selectedMatch.name}
                             />
-                            <CardTitle className="text-2xl font-medium">{selectedMatch.name} is already on Githelp</CardTitle>
+                            <CardTitle className="text-2xl font-medium max-sm:min-w-0 max-sm:wrap-anywhere">{selectedMatch.name} is already on Githelp</CardTitle>
                         </div>
                         <CardDescription>
                             Projects have a single team of admins. To manage this project you need an invite from one of its
                             existing admins.
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-4">
+                    <CardContent className="space-y-4 max-sm:px-4">
                         <div className="rounded-lg border border-border bg-card p-4 space-y-3">
                             <div className="flex items-start gap-3">
                                 <Icon name="fi-rr-envelope" size={5} className="text-brand-primary shrink-0 mt-0.5" />
@@ -636,7 +636,7 @@ export default function OnboardingPage() {
                                 Request to become a helper for {selectedMatch.name}
                             </Link>
                         </p>
-                        <div className="flex gap-3">
+                        <div className="flex gap-3 max-sm:flex-wrap">
                             <Button
                                 onClick={() => setStep("project-name")}
                                 variant="outline"
@@ -664,7 +664,7 @@ export default function OnboardingPage() {
         return (
             <div className="min-h-screen flex items-center justify-center bg-muted/50 p-4">
                 <Card className="w-full max-w-2xl">
-                    <CardHeader>
+                    <CardHeader className="max-sm:px-4">
                         <Button
                             variant="ghost"
                             size="sm"
@@ -674,14 +674,14 @@ export default function OnboardingPage() {
                             <Icon name="fi-rr-arrow-left" />
                             Back
                         </Button>
-                        <CardTitle className="text-2xl font-medium">&quot;{trimmedName}&quot; isn&apos;t on Githelp yet</CardTitle>
+                        <CardTitle className="text-2xl font-medium max-sm:wrap-anywhere">&quot;{trimmedName}&quot; isn&apos;t on Githelp yet</CardTitle>
                         <CardDescription>
                             Do you want to create it? You&apos;ll become the project&apos;s first admin and can invite helpers
                             and other admins afterwards.
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="pt-1">
-                        <div className="flex gap-3">
+                    <CardContent className="pt-1 max-sm:px-4">
+                        <div className="flex gap-3 max-sm:flex-wrap">
                             <Button
                                 onClick={() => setStep("project-name")}
                                 variant="outline"
@@ -707,7 +707,7 @@ export default function OnboardingPage() {
         return (
             <div className="min-h-screen flex items-center justify-center bg-muted/50 p-4">
                 <Card className="w-full max-w-2xl">
-                    <CardHeader>
+                    <CardHeader className="max-sm:px-4">
                         <Button
                             variant="ghost"
                             size="sm"
@@ -717,13 +717,13 @@ export default function OnboardingPage() {
                             <Icon name="fi-rr-arrow-left" />
                             Back
                         </Button>
-                        <CardTitle className="text-2xl font-medium">&quot;{trimmedName}&quot; isn&apos;t on Githelp yet</CardTitle>
+                        <CardTitle className="text-2xl font-medium max-sm:wrap-anywhere">&quot;{trimmedName}&quot; isn&apos;t on Githelp yet</CardTitle>
                         <CardDescription>
                             Only the project&apos;s owners can add it to Githelp. Once it&apos;s here, you can request to become
                             one of its helpers.
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-4">
+                    <CardContent className="space-y-4 max-sm:px-4">
                         <div className="rounded-lg border border-border bg-card p-4">
                             <div className="flex items-start gap-3">
                                 <Icon name="fi-rr-users" size={5} className="text-brand-primary shrink-0 mt-0.5" />
@@ -743,7 +743,7 @@ export default function OnboardingPage() {
                                 Find projects you&apos;ve contributed to on GitHub
                             </Link>
                         </p>
-                        <div className="flex gap-3">
+                        <div className="flex gap-3 max-sm:flex-wrap">
                             <Button
                                 onClick={() => setStep("project-name")}
                                 variant="outline"
@@ -771,7 +771,7 @@ export default function OnboardingPage() {
         return (
             <div className="min-h-screen flex items-center justify-center bg-muted/50 p-4">
                 <Card className="w-full max-w-2xl">
-                    <CardHeader>
+                    <CardHeader className="max-sm:px-4">
                         <Button
                             variant="ghost"
                             size="sm"
@@ -788,10 +788,10 @@ export default function OnboardingPage() {
                             Create from scratch or import from your GitHub repositories
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-4">
+                    <CardContent className="space-y-4 max-sm:px-4">
                         <Button
                             onClick={() => setStep("create-manual")}
-                            className="group w-full h-auto py-6 flex flex-col items-start gap-2 bg-background hover:bg-surface-hover text-left border-2 border-border hover:border-brand-primary"
+                            className="group w-full h-auto py-6 flex flex-col items-start gap-2 bg-background hover:bg-surface-hover text-left border-2 border-border hover:border-brand-primary max-sm:whitespace-normal"
                             variant="outline"
                         >
                             <div className="flex items-start gap-3">
@@ -800,7 +800,7 @@ export default function OnboardingPage() {
                                 </span>
                                 <div>
                                     <div className="font-subtitle text-lg text-foreground">Create from scratch</div>
-                                    <div className="text-sm font-normal text-muted-foreground mt-1">
+                                    <div className="text-sm font-normal text-muted-foreground mt-1 max-sm:wrap-anywhere">
                                         {trimmedName ? `Start with the name "${trimmedName}"` : "Start with a project name"}
                                     </div>
                                 </div>
@@ -809,7 +809,7 @@ export default function OnboardingPage() {
 
                         <Button
                             onClick={() => setStep("create-github")}
-                            className="group w-full h-auto py-6 flex flex-col items-start gap-2 bg-background hover:bg-surface-hover text-left border-2 border-border hover:border-brand-primary"
+                            className="group w-full h-auto py-6 flex flex-col items-start gap-2 bg-background hover:bg-surface-hover text-left border-2 border-border hover:border-brand-primary max-sm:whitespace-normal"
                             variant="outline"
                         >
                             <div className="flex items-start gap-3">
@@ -829,7 +829,7 @@ export default function OnboardingPage() {
                             <Button
                                 onClick={handleCreateSandbox}
                                 disabled={isCreating}
-                                className="group w-full h-auto py-6 flex flex-col items-start gap-2 bg-background hover:bg-surface-hover text-left border-2 border-border hover:border-brand-primary disabled:opacity-50"
+                                className="group w-full h-auto py-6 flex flex-col items-start gap-2 bg-background hover:bg-surface-hover text-left border-2 border-border hover:border-brand-primary disabled:opacity-50 max-sm:whitespace-normal"
                                 variant="outline"
                             >
                                 <div className="flex items-start gap-3 w-full">
@@ -858,7 +858,7 @@ export default function OnboardingPage() {
         return (
             <div className="min-h-screen flex items-center justify-center bg-muted/50 p-4">
                 <Card className="w-full max-w-2xl">
-                    <CardHeader>
+                    <CardHeader className="max-sm:px-4">
                         <Button
                             variant="ghost"
                             size="sm"
@@ -873,7 +873,7 @@ export default function OnboardingPage() {
                             Select a repository to create a project. If the repo belongs to an organization, we&apos;ll create or match that organization.
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-4">
+                    <CardContent className="space-y-4 max-sm:px-4">
                         {!githubToken ? (
                             <div className="space-y-4">
                                 <p className="text-sm text-muted-foreground">
@@ -928,7 +928,7 @@ export default function OnboardingPage() {
                                                 type="button"
                                                 onClick={() => handleImportFromGitHub(repo)}
                                                 disabled={isCreating}
-                                                className="w-full flex items-center justify-between p-4 rounded-lg border border-border hover:bg-muted/50 hover:border-brand-primary/50 text-left transition-colors disabled:opacity-50"
+                                                className="w-full flex items-center justify-between max-sm:gap-3 p-4 max-sm:p-3 rounded-lg border border-border hover:bg-muted/50 hover:border-brand-primary/50 text-left transition-colors disabled:opacity-50"
                                             >
                                                 <div className="flex-1 min-w-0">
                                                     <div className="text-sm font-medium text-foreground truncate">{repo.full_name}</div>
@@ -948,7 +948,7 @@ export default function OnboardingPage() {
                                     </div>
                                 )}
                                 {filteredRepos.length > 0 && (
-                                    <div className="flex items-center justify-between gap-4">
+                                    <div className="flex items-center justify-between gap-4 max-sm:flex-wrap max-sm:gap-y-1">
                                         <p className="text-xs text-muted-foreground">
                                             {filteredRepos.length} of {githubRepos.length} repositories
                                         </p>
@@ -973,7 +973,7 @@ export default function OnboardingPage() {
         return (
             <div className="min-h-screen flex items-center justify-center bg-muted/50 p-4">
                 <Card className="w-full max-w-md">
-                    <CardHeader>
+                    <CardHeader className="max-sm:px-4">
                         <Button
                             variant="ghost"
                             size="sm"
@@ -988,7 +988,7 @@ export default function OnboardingPage() {
                             Give your project a name to get started
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-4">
+                    <CardContent className="space-y-4 max-sm:px-4">
                         <div className="space-y-2">
                             <Label htmlFor="project-name">Project name</Label>
                             <Input
@@ -1006,7 +1006,7 @@ export default function OnboardingPage() {
                                 className="w-full"
                             />
                         </div>
-                        <div className="flex gap-3">
+                        <div className="flex gap-3 max-sm:flex-wrap">
                             <Button
                                 onClick={() => setStep("create")}
                                 variant="outline"

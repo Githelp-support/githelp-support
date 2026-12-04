@@ -183,14 +183,14 @@ export default function Dashboard() {
     <div className="flex-1 flex flex-col overflow-hidden">
       <Header title="Overview" subtitle="Stats and insight" />
 
-      <main className="flex-1 px-14 pt-6 pb-10 space-y-12 overflow-y-auto">
+      <main className="flex-1 px-14 max-md:px-6 pt-6 pb-10 space-y-12 overflow-y-auto">
         <div className="space-y-6">
           {/* Next steps for a project that is not fully set up yet; renders nothing otherwise.
               mb-9 replaces the 24px from space-y-6: 12px more above the filters while it shows. */}
           {projectId && <OnboardingChecklist projectId={projectId} className="mb-9" />}
 
           {/* Filters */}
-          <div className="flex gap-2">
+          <div className="flex gap-2 max-md:flex-wrap">
             <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
               <SelectTrigger variant={selectedPeriod !== "all" ? "neutral" : "outline"} className="w-44">
                 <SelectValue placeholder="Choose period" />
@@ -246,9 +246,9 @@ export default function Dashboard() {
         </div>
 
         {/* Tables */}
-        <div className="grid grid-cols-2 gap-8">
+        <div className="grid grid-cols-2 gap-8 max-md:grid-cols-1">
           {/* Helpers Table */}
-          <div>
+          <div className="max-md:min-w-0">
             <h2 className="text-base font-subtitle text-foreground mb-3">Helpers ({filteredHelpers.length})</h2>
             <div className="mb-4">
               <TabSelector
@@ -263,7 +263,7 @@ export default function Dashboard() {
               />
             </div>
             <Card className="py-0 overflow-hidden">
-              <CardContent className="p-0">
+              <CardContent className="p-0 max-md:overflow-x-auto">
                 <ListHeader>
                   <div className="grid grid-cols-12 gap-4">
                     <button
@@ -319,7 +319,7 @@ export default function Dashboard() {
           </div>
 
           {/* Issue Types Table */}
-          <div>
+          <div className="max-md:min-w-0">
             <h2 className="text-base font-subtitle text-foreground mb-3">Issue types ({filteredIssueTypes.length})</h2>
             <div className="mb-4">
               <TabSelector
@@ -332,7 +332,7 @@ export default function Dashboard() {
               />
             </div>
             <Card className="py-0 overflow-hidden">
-              <CardContent className="p-0">
+              <CardContent className="p-0 max-md:overflow-x-auto">
                 <ListHeader>
                   <div className="grid grid-cols-12 gap-4">
                     <button

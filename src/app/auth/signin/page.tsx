@@ -79,7 +79,7 @@ export default function SignInPage() {
       <div className="flex flex-col items-center gap-6 w-full max-w-md">
         <Logo className="w-[50px] h-[50px]" />
         <Card className="w-full max-w-md">
-        <CardHeader className="space-y-1">
+        <CardHeader className="space-y-1 max-sm:px-4">
           <CardTitle className="text-2xl font-medium text-center">
             {continuingConversation ? "Sign in to continue your conversation" : "Sign in"}
           </CardTitle>
@@ -89,7 +89,7 @@ export default function SignInPage() {
               : signInSubtitle(fromSupport)}
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="max-sm:px-4">
           <SignInOptions
             confirmPath={
               "/auth/confirmed?redirect=" +

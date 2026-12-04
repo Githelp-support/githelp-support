@@ -208,7 +208,7 @@ export default function SLADetailsPage({ params }: { params: Promise<{ id: strin
     return (
       <div className="flex-1 flex flex-col overflow-hidden bg-muted">
         <Header title="SLA Details" subtitle="View and manage SLA configuration" />
-        <main className="flex-1 overflow-auto px-14 pt-6 pb-10">
+        <main className="flex-1 overflow-auto px-14 max-md:px-6 pt-6 pb-10">
           <ListSkeleton rows={4} className="rounded-lg border border-border-subtle bg-card" />
         </main>
       </div>
@@ -219,7 +219,7 @@ export default function SLADetailsPage({ params }: { params: Promise<{ id: strin
     return (
       <div className="flex-1 flex flex-col overflow-hidden bg-muted">
         <Header title="SLA Details" subtitle="View and manage SLA configuration" />
-        <main className="flex-1 overflow-auto px-14 pt-6 pb-10 flex items-center justify-center">
+        <main className="flex-1 overflow-auto px-14 max-md:px-6 pt-6 pb-10 flex items-center justify-center">
           <span className="text-muted-foreground">SLA not found.</span>
         </main>
       </div>
@@ -239,7 +239,7 @@ export default function SLADetailsPage({ params }: { params: Promise<{ id: strin
     <div className="flex-1 flex flex-col overflow-hidden bg-muted">
       <Header title="SLA Details" subtitle="View and manage SLA configuration" />
 
-      <main className="flex-1 overflow-auto px-14 pt-6 pb-10">
+      <main className="flex-1 overflow-auto px-14 max-md:px-6 pt-6 pb-10">
         {/* Back navigation */}
         <div className="mb-6">
           <Link
@@ -273,7 +273,7 @@ export default function SLADetailsPage({ params }: { params: Promise<{ id: strin
 
         {/* Agreement details */}
         <div className="mb-8">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center justify-between mb-4 max-md:flex-wrap max-md:gap-2">
             <div className="flex items-center gap-2">
               <h2 className="text-lg font-subtitle text-foreground">Agreement details</h2>
               <Icon name="fi-rr-info" className="text-muted-foreground" />
@@ -357,7 +357,7 @@ export default function SLADetailsPage({ params }: { params: Promise<{ id: strin
         </div>
 
         {/* Time period filters */}
-        <div className="flex gap-2 mb-6">
+        <div className="flex gap-2 mb-6 max-md:flex-wrap">
           <Button
             variant={timePeriod === "current-month" ? "default" : "outline"}
             onClick={() => setTimePeriod("current-month")}
@@ -370,7 +370,7 @@ export default function SLADetailsPage({ params }: { params: Promise<{ id: strin
             Current month
           </Button>
           <Select value={timePeriod} onValueChange={setTimePeriod}>
-            <SelectTrigger variant="outline" className="w-36">
+            <SelectTrigger variant="outline" className="w-36 max-sm:w-full">
               <SelectValue placeholder="Choose month" />
             </SelectTrigger>
             <SelectContent>
@@ -442,12 +442,12 @@ export default function SLADetailsPage({ params }: { params: Promise<{ id: strin
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
           {/* Helpers */}
           <div>
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center justify-between mb-4 max-md:flex-wrap max-md:gap-2">
               <h2 className="text-lg font-subtitle text-foreground">Helpers ({helpersSummary.length})</h2>
             </div>
 
             {/* Helper filter tabs */}
-            <div className="flex gap-2 mb-4">
+            <div className="flex gap-2 mb-4 max-md:flex-wrap">
               <Button
                 variant={helpersView === "view-all" ? "default" : "outline"}
                 size="sm"
