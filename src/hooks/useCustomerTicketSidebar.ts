@@ -7,9 +7,9 @@ import {
     isBillableTimeEntry,
     type TimeEntryReviewStatus,
 } from "@/hooks/useTimeEntries";
-import type { TicketChatTimeEntryReview } from "@/components/ticket-chat/ticket-chat";
 import { useUserActiveTicketsSidebar } from "@/hooks/useTicketsWithDetails";
 import type { TicketChatParticipant } from "@/components/ticket-chat/ticket-chat";
+import { guestLabel } from "@/lib/guest-label";
 
 export interface CustomerTimeEntryDisplay {
     id: string;
@@ -23,6 +23,9 @@ export interface CustomerTimeEntryDisplay {
     autoAccepted?: boolean;
     /** Helper who logged it; shown in the confirmation summary. */
     helperName?: string | null;
+    /** Stable id for the helper's avatar colour (user id, falling back to helper_id). */
+    helperUserId?: string | null;
+    helperAvatarUrl?: string | null;
 }
 
 /**
@@ -67,17 +70,11 @@ export function useCustomerTicketSidebar(
         [participants]
     );
 
-    const { timeEntriesDisplay, totalLoggedFormatted, timeEntryReviews, pendingReviewCount } = useMemo(() => {
-        const reviews: Record<string, TicketChatTimeEntryReview> = {};
+    const { timeEntriesDisplay, totalLoggedFormatted, pendingReviewCount } = useMemo(() => {
         const entries: CustomerTimeEntryDisplay[] = timeEntriesFromDb.map((entry) => {
             const { hours, minutes } = timeMillisecondsToHoursMinutes(entry.time_milliseconds);
             const reviewStatus = getTimeEntryReviewStatus(entry);
-            reviews[entry.id] = {
-                status: reviewStatus,
-                declineReason: entry.decline_reason ?? null,
-                reviewRequestedAt: entry.review_requested_at ?? null,
-                autoAccepted: entry.auto_accepted ?? false,
-            };
+            const helperUser = entry.helper?.user;
             return {
                 id: entry.id,
                 type: entry.type,
@@ -88,10 +85,12 @@ export function useCustomerTicketSidebar(
                 reviewStatus,
                 declineReason: entry.decline_reason ?? null,
                 autoAccepted: entry.auto_accepted ?? false,
-                helperName: entry.helper?.user?.name ?? null,
+                helperName: helperUser?.name ?? null,
+                helperUserId: helperUser?.id ?? entry.helper_id ?? null,
+                helperAvatarUrl: helperUser?.avatar_url ?? null,
             };
         });
-        // Declined entries stay listed (with their status) but don't count.
+        // Declined entries stay listed (marked as declined) but don't count.
         const totalMs = timeEntriesFromDb
             .filter(isBillableTimeEntry)
             .reduce((sum, e) => sum + e.time_milliseconds, 0);
@@ -101,7 +100,6 @@ export function useCustomerTicketSidebar(
         return {
             timeEntriesDisplay: entries,
             totalLoggedFormatted: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")} h`,
-            timeEntryReviews: reviews,
             pendingReviewCount: entries.filter((e) => e.reviewStatus === "pending").length,
         };
     }, [timeEntriesFromDb]);
@@ -112,12 +110,23 @@ export function useCustomerTicketSidebar(
         claimer,
         timeEntriesDisplay,
         totalLoggedFormatted,
-        /** Review state per entry id, for the status marks on the chat bubbles. */
-        timeEntryReviews,
         pendingReviewCount,
         activeTicketsSidebar: activeTicketsSidebarData?.items ?? [],
         activeTicketsCount: activeTicketsSidebarData?.activeCount ?? 0,
     };
+}
+
+/**
+ * Whether a helper has claimed or joined the ticket: someone holds the claim,
+ * or a participant other than the customer (the viewer and/or the ticket
+ * creator, passed as `customerIds`) is in the chat. Drives "No helper has
+ * joined yet." under "People in this chat".
+ */
+export function hasHelperJoined(
+    participants: ParticipantWithUser[] | undefined,
+    customerIds: Array<string | null | undefined>
+): boolean {
+    return (participants ?? []).some((p) => p.claimed || !customerIds.includes(p.participant_id));
 }
 
 /**
@@ -128,7 +137,9 @@ export function useCustomerTicketSidebar(
 export function toChatParticipants(
     participants: ParticipantWithUser[] | undefined,
     currentUserId: string | undefined,
-    creator?: { id: string; name?: string | null; avatar_url?: string | null } | null
+    creator?: { id: string; name?: string | null; avatar_url?: string | null } | null,
+    /** The viewer is a guest (not signed in): they are listed as "Guest" with the guest avatar. */
+    currentUserIsGuest = false
 ): TicketChatParticipant[] {
     const list: ParticipantWithUser[] = [...(participants ?? [])];
     if (creator?.id && !list.some((p) => p.participant_id === creator.id)) {
@@ -144,11 +155,17 @@ export function toChatParticipants(
             },
         });
     }
-    return list.map((p) => ({
-        id: p.user.id,
-        name: p.user.name,
-        avatarInitial: p.user.name?.[0]?.toUpperCase() ?? "U",
-        avatarUrl: p.user.avatar_url ?? null,
-        isCurrentUser: !!currentUserId && p.participant_id === currentUserId,
-    }));
+    return list.map((p) => {
+        const isCurrentUser = !!currentUserId && p.participant_id === currentUserId;
+        const guest = isCurrentUser && currentUserIsGuest ? guestLabel({ id: p.participant_id }) : null;
+        return {
+            id: p.user?.id ?? p.participant_id,
+            name: guest?.label ?? p.user?.name ?? "Unknown",
+            avatarInitial: p.user?.name?.[0]?.toUpperCase() ?? "U",
+            avatarUrl: p.user?.avatar_url ?? null,
+            isCurrentUser,
+            isGuest: !!guest,
+            guestFull: guest?.full ?? null,
+        };
+    });
 }

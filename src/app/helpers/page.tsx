@@ -7,8 +7,9 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
+import { CategoryBadge } from "@/components/ui/ticket-badges"
 import { ProfileAvatar } from "@/components/ui/profile-avatar"
-import { MoreVertical, Plus, Search, ChevronDown, ChevronUp, ChevronsUpDown, Copy, X } from "lucide-react"
+import { Icon } from "@/components/ui/icon"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,18 +17,28 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { toast } from "sonner"
-import { Sidebar } from "@/components/layout/sidebar"
 import { Header } from "@/components/layout/header"
 import { AddHelperDrawer } from "@/components/drawers/add-helper-drawer"
 import { AcceptRequestDrawer } from "@/components/drawers/accept-request-drawer"
 import { RemoveHelperModal } from "@/components/modals/remove-helper-modal"
 import { useHelpers, useCreateHelper, useAddSelfAsHelper, useRemoveHelper } from "@/hooks/useHelpers"
 import { usePendingRequests, useUpdatePendingRequest } from "@/hooks/usePendingRequests"
-import { useCreateProjectInvite, useListProjectInvites, useRevokeProjectInvite } from "@/hooks/useProject"
+import {
+  useCreateProjectInvite,
+  useListProjectInvites,
+  useRevokeProjectInvite,
+  useProject,
+  useUpdateProject,
+} from "@/hooks/useProject"
 import { useProjectSelection } from "@/contexts/project-context"
 import { useUser } from "@/contexts/user-context"
 import { getAvatarColorHexForId, ILLUSTRATIVE_BUTTON_TOOLTIP } from "@/lib/constants"
+import { formatDate } from "@/lib/format"
 import Link from "next/link"
+import { ListSkeleton } from "@/components/ui/skeleton"
+import { EmptyState } from "@/components/ui/empty-state"
+import { ListHeader, SortIcon, listRowClass } from "@/components/ui/list"
+import { getExcludedGithubLogins } from "@/lib/helper-contributors"
 
 function isPendingInvite(invite: {
   is_active: boolean
@@ -63,14 +74,7 @@ type SortField = "name" | "discordUser" | "category" | "githubAccount"
 type SortDirection = "asc" | "desc" | null
 
 function HelpersSortIcon({ field, sortField, sortDirection }: { field: SortField; sortField: SortField | null; sortDirection: SortDirection }) {
-  if (sortField !== field || sortDirection === null) {
-    return <ChevronsUpDown className="w-4 h-4 text-muted-foreground" />
-  }
-  return sortDirection === "desc" ? (
-    <ChevronDown className="w-4 h-4 text-brand-primary" />
-  ) : (
-    <ChevronUp className="w-4 h-4 text-brand-primary" />
-  )
+  return <SortIcon active={sortField === field} direction={sortDirection} />
 }
 
 const mapCategoryToLabel = {
@@ -111,6 +115,30 @@ export default function HelpersPage() {
   const createInvite = useCreateProjectInvite()
   const revokeInvite = useRevokeProjectInvite()
 
+  // "Open for new helpers" is persisted on projects.open_for_new_helpers.
+  const { data: project } = useProject(projectId ?? "")
+  const updateProject = useUpdateProject()
+  const openForNewHelpers = project?.open_for_new_helpers ?? true
+
+  const handleOpenForNewHelpersChange = async (checked: boolean) => {
+    if (!projectId) return
+    try {
+      await updateProject.mutateAsync({
+        projectId,
+        updates: { open_for_new_helpers: checked },
+      })
+      toast.success(checked ? "Now accepting new helper requests" : "No longer accepting new helper requests")
+    } catch (error: unknown) {
+      console.error("Failed to update open_for_new_helpers:", error)
+      const message =
+        (error instanceof Error && error.message) ||
+        (typeof (error as { message?: unknown } | null)?.message === "string"
+          ? (error as { message: string }).message
+          : null)
+      toast.error(message || "Couldn't update the setting. Please try again.")
+    }
+  }
+
   // Admin is a helper if their user_id appears in the project's helpers list
   const isCurrentUserHelper = !!(
     user?.id &&
@@ -118,6 +146,15 @@ export default function HelpersPage() {
   )
   const isAdmin = user.role === "admin"
   const showAddSelfAsHelper = isAdmin && !isCurrentUserHelper && !!user?.id && !!projectId
+
+  // GitHub logins that already have a pending or accepted helper invite, or
+  // are already helpers; the add-helper drawer hides them from the
+  // "From contributors" list. Revoked, never-used invites are not excluded so
+  // the contributor can be re-invited.
+  const excludedGithubLogins = useMemo(
+    () => getExcludedGithubLogins(helperInvitesData, helpersData, isPendingInvite),
+    [helperInvitesData, helpersData]
+  )
 
   // Transform helpers data to match UI format
   const helpers = useMemo(() => {
@@ -239,26 +276,38 @@ export default function HelpersPage() {
   const handleConfirmAcceptRequest = async (requestData: { category: string }) => {
     if (!selectedRequest || !projectId) return
 
-    // Update the pending request status
-    await updatePendingRequest.mutateAsync({
-      userId: selectedRequest.user_id,
-      projectId: projectId,
-      status: "accepted",
-    })
-
-    // Use createHelper.mutateAsync which will invoke the invite-user edge function
-    // Note: For pending requests, we may not have discord_username or github_username
-    // The edge function will handle existing users (user_exists will be true)
-    await createHelper.mutateAsync({
-      discord_username: selectedRequest.name || "", // Fallback to name if discord username not available
-      github_username: selectedRequest.email?.split("@")[0] || "", // Fallback to email prefix if github username not available
-      name: selectedRequest.name,
-      email: selectedRequest.email,
-      category: requestData.category, // Using enum values: core, extended, or community
-      project_id: projectId,
-    })
-
-    setSelectedRequest(null)
+    // Create the helper first (invite-user, admin JWT); only then mark the
+    // request accepted, so a failure never leaves an accepted request with
+    // no helper row.
+    try {
+      try {
+        await createHelper.mutateAsync({
+          discord_username: "",
+          github_username: "",
+          name: selectedRequest.name,
+          email: selectedRequest.email,
+          category: requestData.category, // core, extended, or community
+          project_id: projectId,
+        })
+      } catch (inviteErr) {
+        // A retry after the request update failed: the helper already exists, so
+        // carry on and mark the request accepted.
+        const msg = inviteErr instanceof Error ? inviteErr.message : ""
+        if (!/already a helper/i.test(msg)) throw inviteErr
+      }
+      await updatePendingRequest.mutateAsync({
+        userId: selectedRequest.user_id,
+        projectId: projectId,
+        status: "accepted",
+      })
+      toast.success(`${selectedRequest.name} is now a helper`)
+      setSelectedRequest(null)
+    } catch (err) {
+      toast.error("Couldn't add the helper", {
+        description: err instanceof Error ? err.message : "Please try again.",
+      })
+      throw err
+    }
   }
 
   const handleSort = (field: SortField) => {
@@ -419,15 +468,22 @@ export default function HelpersPage() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden">
-      <Sidebar />
-
+    <>
       {/* Main Content */}
       <div className="flex-1 flex flex-col overflow-hidden">
-        <Header title="List of helpers" subtitle="Manage your support team" />
+        <Header
+          title="List of helpers"
+          subtitle="Manage your support team"
+          actions={
+            <Button variant="brand" onClick={() => setIsDrawerOpen(true)}>
+              <Icon name="fi-rr-plus" />
+              Add new helper
+            </Button>
+          }
+        />
 
         {/* Content */}
-        <main className="flex-1 p-6 overflow-y-auto">
+        <main className="flex-1 px-14 pt-6 pb-10 overflow-y-auto">
           {/* Filter tabs and Add button */}
           <div className="flex items-center justify-between mb-6">
             <div className="flex space-x-1">
@@ -484,30 +540,26 @@ export default function HelpersPage() {
               {showAddSelfAsHelper && (
                 <Button
                   variant="outline"
-                  className="border-brand-primary text-brand-primary hover:bg-brand-primary/10 rounded-md text-[13px] font-medium"
+                  className="border-brand-primary text-brand-primary hover:bg-brand-primary/10 rounded-md text-ui font-medium"
                   onClick={handleAddSelfAsHelper}
                   disabled={addSelfAsHelper.isPending}
                 >
-                  <i className="fi fi-rr-user inline-flex items-center justify-center leading-none w-4 h-4" />
+                  <Icon name="fi-rr-user" />
                   Add myself as helper
                 </Button>
               )}
               {isAdmin && (
                 <Button
-                  variant="outline"
-                  className="border-brand-primary text-brand-primary hover:bg-brand-primary/10 rounded-md text-[13px] font-medium"
+                  variant="ghost"
+                  className="text-brand-primary hover:text-brand-primary hover:bg-brand-primary/10 rounded-md text-ui font-medium"
                   onClick={handleCopyInvitationLink}
                   disabled={!projectId}
                   title="Copy link and share it in relevant channels, to make it easy for helper candidates to request to become helper for your project."
                 >
-                  <Copy className="w-4 h-4" />
+                  <Icon name="fi-rr-copy" />
                   Copy invitation link
                 </Button>
               )}
-              <Button className="bg-brand-primary hover:bg-brand-primary/90 text-white rounded-md px-5 py-2.5 text-[13px] font-medium shadow-sm" onClick={() => setIsDrawerOpen(true)}>
-                <Plus className="w-4 h-4" />
-                Add new helper
-              </Button>
             </div>
           </div>
 
@@ -516,20 +568,20 @@ export default function HelpersPage() {
             {/* Added/Requests dropdown and Search input - 50/50 split */}
             <div className="grid grid-cols-2 gap-4">
               <Select value={currentView} onValueChange={(value) => handleViewChange(value as "added" | "requests" | "invited")}>
-                <SelectTrigger className="w-full h-[46px] data-[size=default]:h-[46px] border-[#E1E1E1] shadow-none rounded-lg text-[14px] font-normal">
+                <SelectTrigger variant="outline" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="added" className="text-[14px] font-normal">Added</SelectItem>
-                  <SelectItem value="requests" className="text-[14px] font-normal">Requests</SelectItem>
-                  <SelectItem value="invited" className="text-[14px] font-normal">Invites</SelectItem>
+                  <SelectItem value="added">Added</SelectItem>
+                  <SelectItem value="requests">Requests</SelectItem>
+                  <SelectItem value="invited">Invites</SelectItem>
                 </SelectContent>
               </Select>
               <div className="relative">
-                <Search className="w-[18px] h-[18px] absolute left-3.5 top-1/2 transform -translate-y-1/2 text-[#94a3b8]" />
+                <Icon name="fi-rr-search" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-tertiary" />
                 <Input
                   placeholder="Search name or GitHub account"
-                  className="pl-10 h-[46px] border-[#E1E1E1] shadow-none rounded-lg text-[13px] placeholder:text-[#94a3b8] focus:border-brand-primary transition-colors"
+                  className="pl-8 placeholder:text-text-tertiary"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
@@ -538,35 +590,39 @@ export default function HelpersPage() {
 
             {/* Open for new helpers toggle - separate row */}
             <div className="flex items-center space-x-3">
-              <span className="text-[13px] font-medium text-foreground">Open for new helpers</span>
-              <Switch defaultChecked className="h-[22px] w-[38px] p-[3px] border-0 data-[state=checked]:bg-[#4AA19E]" />
+              <span className="text-ui font-medium text-foreground">Open for new helpers</span>
+              <Switch
+                checked={openForNewHelpers}
+                onCheckedChange={(checked) => void handleOpenForNewHelpersChange(checked)}
+                disabled={!project || updateProject.isPending}
+                aria-label="Open for new helpers"
+                className="h-[22px] w-[38px] p-1 border-0"
+              />
             </div>
           </div>
 
           {/* Table */}
-          <div className="bg-white rounded-lg border border-[#E1E1E1] shadow-none overflow-hidden">
+          <div className="bg-card rounded-lg border border-border-subtle shadow-none overflow-x-auto">
             {/* Table Header */}
-            <div className="bg-brand-primary/10 px-6 py-3 border-b border-border">
+            <ListHeader>
               {currentView === "invited" ? (
                 <div className="grid gap-4 items-center" style={{ gridTemplateColumns: '2rem repeat(11, 1fr)' }}>
                   <div>
                     <input type="checkbox" className="rounded border-border" />
                   </div>
+                  <div className="col-span-3">
+                    <span>Helper</span>
+                  </div>
+                  <div className="col-span-3">
+                    <span>Category</span>
+                  </div>
                   <div className="col-span-2">
-                    <span className="text-sm font-medium text-foreground">Helper</span>
+                    <span>Created</span>
+                  </div>
+                  <div className="col-span-2">
+                    <span>Status</span>
                   </div>
                   <div className="col-span-1"></div>
-                  <div className="col-span-2">
-                    <span className="text-sm font-medium text-foreground">Category</span>
-                  </div>
-                  <div className="col-span-2">
-                    <span className="text-sm font-medium text-foreground">Created</span>
-                  </div>
-                  <div className="col-span-1"></div>
-                  <div className="col-span-1">
-                    <span className="text-sm font-medium text-foreground">Status</span>
-                  </div>
-                  <div className="col-span-2"></div>
                 </div>
               ) : (
                 <div className="grid gap-4 items-center" style={{ gridTemplateColumns: '2rem repeat(11, 1fr)' }}>
@@ -578,7 +634,7 @@ export default function HelpersPage() {
                       onClick={() => handleSort("name")}
                       className="flex items-center space-x-2 cursor-pointer hover:text-brand-primary transition-colors"
                     >
-                      <span className="text-sm font-medium text-foreground">Helper</span>
+                      <span>Helper</span>
                       <HelpersSortIcon field="name" sortField={sortField} sortDirection={sortDirection} />
                     </button>
                   </div>
@@ -587,7 +643,7 @@ export default function HelpersPage() {
                       onClick={() => handleSort("githubAccount")}
                       className="flex items-center space-x-2 cursor-pointer hover:text-brand-primary transition-colors"
                     >
-                      <span className="text-sm font-medium text-foreground">Github user</span>
+                      <span>Github user</span>
                       <HelpersSortIcon field="githubAccount" sortField={sortField} sortDirection={sortDirection} />
                     </button>
                   </div>
@@ -596,44 +652,43 @@ export default function HelpersPage() {
                       onClick={() => handleSort("category")}
                       className="flex items-center space-x-2 cursor-pointer hover:text-brand-primary transition-colors"
                     >
-                      <span className="text-sm font-medium text-foreground">Category</span>
+                      <span>Category</span>
                       <HelpersSortIcon field="category" sortField={sortField} sortDirection={sortDirection} />
                     </button>
                   </div>
                   <div className="col-span-3"></div>
                 </div>
               )}
-            </div>
+            </ListHeader>
 
             {/* Table Body */}
-            <div className="divide-y divide-border">
+            <div className="divide-y divide-border-subtle">
               {(() => {
                 if (!projectId) {
                   return (
                     <div className="px-6 py-12 text-center">
-                      <p className="text-[13px] text-muted-foreground mb-2">Select a project from the sidebar to view helpers.</p>
-                      <p className="text-[13px] text-muted-foreground">If you don&apos;t see any projects, you may need to create one or be invited to a project first.</p>
+                      <p className="text-ui text-muted-foreground mb-2">Select a project from the sidebar to view helpers.</p>
+                      <p className="text-ui text-muted-foreground">If you don&apos;t see any projects, you may need to create one or be invited to a project first.</p>
                     </div>
                   )
                 }
                 if (helpersLoading || requestsLoading || invitesLoading) {
-                  return <div className="px-6 py-8 text-center text-[14px] text-muted-foreground">Loading...</div>
+                  return <ListSkeleton rows={5} />
                 }
                 if (currentView === "invited") {
                   if (filteredInvites.length > 0) {
                   return filteredInvites.map((invite) => (
-                      <div key={invite.id} className="px-6 py-4 hover:bg-[#f7f9ff]">
+                      <div key={invite.id} className={listRowClass()}>
                         <div className="grid gap-4 items-center" style={{ gridTemplateColumns: '2rem repeat(11, 1fr)' }}>
                           <div>
                             <input type="checkbox" className="rounded border-border" />
                           </div>
-                          <div className="col-span-2 flex items-center space-x-2">
+                          <div className="col-span-3 flex items-center space-x-2">
                             <span className="text-sm font-medium text-foreground">
                               {invite.invitee_identifier || invite.email || invite.github_username || "No identifier"}
                             </span>
                           </div>
-                          <div className="col-span-1"></div>
-                          <div className="col-span-2 flex items-center space-x-2">
+                          <div className="col-span-3 flex items-center space-x-2">
                             <span className="text-sm text-muted-foreground">
                               {invite.category
                                 ? mapCategoryToLabel[invite.category as keyof typeof mapCategoryToLabel]
@@ -642,42 +697,37 @@ export default function HelpersPage() {
                           </div>
                           <div className="col-span-2 flex items-center space-x-2">
                             <span className="text-sm text-muted-foreground tabular-nums">
-                              {new Date(invite.created_at).toLocaleDateString()}
+                              {formatDate(invite.created_at)}
                             </span>
                           </div>
-                          <div className="col-span-1"></div>
-                          <div className="col-span-1">
+                          <div className="col-span-2">
                             <Badge 
                               variant="secondary" 
-                              className={invite.is_active ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-700"}
+                              className={invite.is_active ? "bg-green-100 text-green-700" : "bg-bg-subtle text-text-secondary"}
                             >
                               {invite.is_active ? "Active" : "Revoked"}
                             </Badge>
                           </div>
-                          <div className="col-span-2 flex items-center justify-end space-x-2">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="text-muted-foreground border-border hover:bg-muted bg-transparent"
-                              onClick={() => handleCopyInviteLink(invite.invite_url)}
-                            >
-                              <Copy className="w-4 h-4 mr-1" />
-                              Copy link
-                            </Button>
-                            {invite.is_active && (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="text-red-600 border-red-200 hover:bg-red-50 bg-transparent"
-                                onClick={() => handleRevokeInvite(invite.id)}
-                              >
-                                <X className="w-4 h-4 mr-1" />
-                                Revoke
-                              </Button>
-                            )}
-                            <Button variant="ghost" size="sm" className="text-muted-foreground hover:bg-muted" title={ILLUSTRATIVE_BUTTON_TOOLTIP}>
-                              <MoreVertical className="w-4 h-4" />
-                            </Button>
+                          <div className="col-span-1 flex items-center justify-end">
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="sm" className="text-muted-foreground hover:bg-muted" aria-label="Invite actions">
+                                  <Icon name="fi-rr-menu-dots-vertical" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="w-44 [&_[data-slot=dropdown-menu-item]]:text-ui">
+                                <DropdownMenuItem onSelect={() => void handleCopyInviteLink(invite.invite_url)}>
+                                  <Icon name="fi-rr-copy" />
+                                  Copy invitation link
+                                </DropdownMenuItem>
+                                {invite.is_active && (
+                                  <DropdownMenuItem variant="destructive" onSelect={() => void handleRevokeInvite(invite.id)}>
+                                    <Icon name="fi-rr-cross" />
+                                    Revoke
+                                  </DropdownMenuItem>
+                                )}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           </div>
                         </div>
                       </div>
@@ -686,25 +736,25 @@ export default function HelpersPage() {
                   const hasActiveInvites = helperInvitesData?.some((invite) => isPendingInvite(invite))
                   if (!hasActiveInvites) {
                     return (
-                      <div className="px-6 py-8 text-center text-[13px] text-muted-foreground">No pending invites</div>
+                      <div className="px-6 py-8 text-center text-ui text-muted-foreground">No pending invites</div>
                     )
                   }
                   return (
                     <div className="px-6 py-12 text-center text-muted-foreground">
-                      <p className="text-[13px] mb-2">No invites match your filters.</p>
-                      <p className="text-[13px]">Try clearing search or switching category to see invites.</p>
+                      <p className="text-ui mb-2">No invites match your filters.</p>
+                      <p className="text-ui">Try clearing search or switching category to see invites.</p>
                     </div>
                   )
                 }
                 if (currentView === "added") {
                   if (filteredHelpers.length > 0) {
                     return filteredHelpers.map((helper, index) => (
-                    <div key={index} className="px-6 py-4 hover:bg-[#f7f9ff]">
+                    <div key={index} className={listRowClass()}>
                       <div className="grid gap-4 items-center" style={{ gridTemplateColumns: '2rem repeat(11, 1fr)' }}>
                         <div>
                           <input type="checkbox" className="rounded border-border" />
                         </div>
-                        <div className="col-span-3 flex items-center gap-[18px]">
+                        <div className="col-span-3 flex items-center gap-4">
                           <ProfileAvatar
                             id={helper.avatarId}
                             name={helper.name}
@@ -714,14 +764,15 @@ export default function HelpersPage() {
                         </div>
                         <div className="col-span-3 flex items-center space-x-2">
                           <GithubIcon className="w-4 h-4 text-foreground" />
-                          <span className="text-sm text-[#0F0F11]">{helper.githubAccount || "-"}</span>
+                          <span className="text-sm text-text-heading">{helper.githubAccount || "-"}</span>
                         </div>
                         <div className="col-span-2">
-                          <Badge variant="secondary" className="bg-muted text-muted-foreground hover:bg-muted text-[13px] px-3 py-1">
-                            {helper.category
-                              ? mapCategoryToLabel[helper.category as keyof typeof mapCategoryToLabel]
-                              : ""}
-                          </Badge>
+                          {helper.category && (
+                            <CategoryBadge
+                              category={helper.category}
+                              label={mapCategoryToLabel[helper.category as keyof typeof mapCategoryToLabel]}
+                            />
+                          )}
                         </div>
                         <div className="col-span-3 flex items-center justify-end space-x-2">
                           {helper.isRegistered ? (
@@ -745,16 +796,16 @@ export default function HelpersPage() {
                                 className="text-muted-foreground hover:bg-muted"
                                 aria-label={`More actions for ${helper.name}`}
                               >
-                                <MoreVertical className="w-4 h-4" />
+                                <Icon name="fi-rr-menu-dots-vertical" />
                               </Button>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-44">
+                            <DropdownMenuContent align="end" className="w-44 [&_[data-slot=dropdown-menu-item]]:text-ui">
                               <DropdownMenuItem
-                                variant="destructive"
+                                className="text-muted-foreground focus:bg-surface-hover focus:text-foreground"
                                 disabled={!isAdmin}
                                 onSelect={() => setHelperToRemove({ id: helper.id, name: helper.name })}
                               >
-                                <i className="fi fi-rr-user inline-flex items-center justify-center leading-none size-4 shrink-0 text-[12.8px]" />
+                                <Icon name="fi-rr-user" />
                                 Remove as helper
                               </DropdownMenuItem>
                             </DropdownMenuContent>
@@ -767,31 +818,35 @@ export default function HelpersPage() {
                   const noRealHelpers = (helpersData?.length ?? 0) === 0
                   if (noRealHelpers && projectId) {
                     return (
-                      <div className="px-6 py-12 text-center">
-                        <p className="text-[13px] text-muted-foreground mb-2">No helpers yet.</p>
-                        <p className="text-[13px] text-muted-foreground mb-4">Add helpers by inviting them via email or sharing an invite link.</p>
-                        <Button className="bg-brand-primary hover:bg-brand-primary/90 text-white rounded-md px-5 py-2.5 text-[13px] font-medium shadow-sm" onClick={() => setIsDrawerOpen(true)}>
-                          <Plus className="w-4 h-4" />
-                          Add new helper
-                        </Button>
-                      </div>
+                      <EmptyState
+                        icon="fi-rr-users"
+                        title="No helpers yet."
+                        description="Add helpers by inviting them via email or sharing an invite link."
+                        action={
+                          <Button variant="brand" onClick={() => setIsDrawerOpen(true)}>
+                            <Icon name="fi-rr-plus" />
+                            Add new helper
+                          </Button>
+                        }
+                      />
                     )
                   }
                   return (
-                    <div className="px-6 py-12 text-center text-muted-foreground">
-                      <p className="text-[13px] mb-2">No helpers match your filters.</p>
-                      <p className="text-[13px]">Try clearing search or switching category to see your team.</p>
-                    </div>
+                    <EmptyState
+                      icon="fi-rr-users"
+                      title="No helpers match your filters."
+                      description="Try clearing search or switching category to see your team."
+                    />
                   )
                 }
                 return filteredRequests.length > 0 ? (
                   filteredRequests.map((request, index) => (
-                    <div key={request.user_id || index} className="px-6 py-4 hover:bg-[#f7f9ff]">
+                    <div key={request.user_id || index} className={listRowClass()}>
                       <div className="grid gap-4 items-center" style={{ gridTemplateColumns: '2rem repeat(11, 1fr)' }}>
                         <div>
                           <input type="checkbox" className="rounded border-border" />
                         </div>
-                        <div className="col-span-3 flex items-center gap-[18px]">
+                        <div className="col-span-3 flex items-center gap-4">
                           <ProfileAvatar
                             id={request.user_id ?? request.email ?? request.name}
                             name={request.name}
@@ -801,7 +856,7 @@ export default function HelpersPage() {
                         </div>
                         <div className="col-span-3 flex items-center space-x-2">
                           <GithubIcon className="w-4 h-4 text-foreground" />
-                          <span className="text-sm text-[#0F0F11]">{request.githubAccount}</span>
+                          <span className="text-sm text-text-heading">{request.githubAccount}</span>
                         </div>
                         <div className="col-span-5 flex items-center justify-end space-x-2">
                           <Button
@@ -814,20 +869,20 @@ export default function HelpersPage() {
                           </Button>
                           <Button
                             size="sm"
-                            className="bg-brand-primary hover:bg-brand-primary/90 text-white"
+                            className="bg-brand-primary hover:bg-brand-primary/90 text-brand-foreground"
                             onClick={() => handleAcceptRequest(index)}
                           >
                             Accept
                           </Button>
                           <Button variant="ghost" size="sm" className="text-muted-foreground hover:bg-muted" title={ILLUSTRATIVE_BUTTON_TOOLTIP}>
-                            <MoreVertical className="w-4 h-4" />
+                            <Icon name="fi-rr-menu-dots-vertical" />
                           </Button>
                         </div>
                       </div>
                     </div>
                   ))
                 ) : (
-                  <div className="px-6 py-8 text-center text-[13px] text-muted-foreground">No pending requests</div>
+                  <div className="px-6 py-8 text-center text-ui text-muted-foreground">No pending requests</div>
                 )
               })()}
             </div>
@@ -839,6 +894,7 @@ export default function HelpersPage() {
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
         projectId={projectId}
+        excludedGithubLogins={excludedGithubLogins}
         onSubmit={handleAddHelper}
       />
       <AcceptRequestDrawer
@@ -859,7 +915,7 @@ export default function HelpersPage() {
         isRemoving={removeHelper.isPending}
         onConfirm={handleConfirmRemoveHelper}
       />
-    </div>
+    </>
   )
 }
 

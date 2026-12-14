@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -10,7 +10,8 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
 import { FormField } from "@/components/ui/form-field"
 import { DrawerPanel } from "@/components/ui/drawer-panel"
-import { Copy, Check, Loader2 } from "lucide-react"
+import { Loader } from "@/components/ui/loader"
+import { Icon } from "@/components/ui/icon"
 import { toast } from "sonner"
 import Image from "next/image"
 import { supabase } from "@/lib/supabase/client"
@@ -19,11 +20,16 @@ import {
   useGetProjectRepo,
   type RepoContributor,
 } from "@/hooks/useProject"
+import { getAvailableContributors } from "@/lib/helper-contributors"
+
+const NO_EXCLUDED_LOGINS: ReadonlySet<string> = new Set()
 
 interface AddHelperDrawerProps {
   isOpen: boolean
   onClose: () => void
   projectId?: string
+  /** Lower-cased GitHub logins that are already invited or added as helpers. */
+  excludedGithubLogins?: ReadonlySet<string>
   onSubmit: (helper: {
     category: string
     email?: string
@@ -34,7 +40,13 @@ interface AddHelperDrawerProps {
   }) => Promise<{ invite_url?: string; invite_urls?: Record<string, string>; email_sent?: boolean }>
 }
 
-export function AddHelperDrawer({ isOpen, onClose, projectId, onSubmit }: AddHelperDrawerProps) {
+export function AddHelperDrawer({
+  isOpen,
+  onClose,
+  projectId,
+  excludedGithubLogins = NO_EXCLUDED_LOGINS,
+  onSubmit,
+}: AddHelperDrawerProps) {
   const [formData, setFormData] = useState({
     category: "",
     email: "",
@@ -54,6 +66,10 @@ export function AddHelperDrawer({ isOpen, onClose, projectId, onSubmit }: AddHel
   const { data: contributors = [], isLoading: contributorsLoading } = useListRepoContributors(
     githubToken,
     repoFullName ?? null
+  )
+  const availableContributors = useMemo(
+    () => getAvailableContributors(contributors, excludedGithubLogins),
+    [contributors, excludedGithubLogins]
   )
 
   useEffect(() => {
@@ -77,10 +93,10 @@ export function AddHelperDrawer({ isOpen, onClose, projectId, onSubmit }: AddHel
   }
 
   const selectAllContributors = () => {
-    if (selectedContributors.size === contributors.length) {
+    if (selectedContributors.size === availableContributors.length) {
       setSelectedContributors(new Set())
     } else {
-      setSelectedContributors(new Set(contributors.map((c) => c.login)))
+      setSelectedContributors(new Set(availableContributors.map((c) => c.login)))
     }
   }
 
@@ -220,7 +236,6 @@ export function AddHelperDrawer({ isOpen, onClose, projectId, onSubmit }: AddHel
       isOpen={isOpen}
       onClose={handleClose}
       title="Add new helper"
-      width="w-[440px]"
       className="shadow-2xl"
       footerClassName="border-t-0"
       footer={
@@ -230,7 +245,7 @@ export function AddHelperDrawer({ isOpen, onClose, projectId, onSubmit }: AddHel
             variant="outline"
             onClick={handleClose}
             disabled={isSubmitting}
-            className="flex-1 py-2.5 rounded-md text-[13px] font-medium shadow-sm"
+            className="flex-1 py-2.5 rounded-md text-ui font-medium shadow-sm"
           >
             {hasSuccessResult ? "Close" : "Cancel"}
           </Button>
@@ -240,7 +255,7 @@ export function AddHelperDrawer({ isOpen, onClose, projectId, onSubmit }: AddHel
               form="add-helper-form"
               disabled={isSubmitting || !canSubmit}
               variant="default"
-              className="flex-1 py-2.5 rounded-md text-[13px] font-medium bg-brand-primary hover:bg-brand-primary/90 text-white shadow-md"
+              className="flex-1 py-2.5 rounded-md text-ui font-medium bg-brand-primary hover:bg-brand-primary/90 text-brand-foreground shadow-md"
             >
               {isSubmitting ? "Creating..." : "Create invite"}
             </Button>
@@ -288,7 +303,7 @@ export function AddHelperDrawer({ isOpen, onClose, projectId, onSubmit }: AddHel
             </FormField>
 
             <div className="space-y-3">
-              <Label className="text-[13px] font-semibold text-foreground">Invite method</Label>
+              <Label className="text-ui font-semibold text-foreground">Invite method</Label>
               <RadioGroup
                 value={formData.inviteMethod}
                 onValueChange={(value) => setFormData((prev) => ({ ...prev, inviteMethod: value as "email" | "link" | "contributors" | "github_username" }))}
@@ -296,21 +311,21 @@ export function AddHelperDrawer({ isOpen, onClose, projectId, onSubmit }: AddHel
               >
                 <div className="flex items-center space-x-2.5">
                   <RadioGroupItem value="link" id="link" className="size-[18px] border-muted-foreground/40 data-[state=checked]:border-primary" />
-                  <Label htmlFor="link" className="cursor-pointer text-sm text-foreground/80">Generate shareable link</Label>
+                  <Label htmlFor="link" className="cursor-pointer text-sm font-normal text-foreground/80">Generate shareable link</Label>
                 </div>
                 <div className="flex items-center space-x-2.5">
                   <RadioGroupItem value="email" id="email" className="size-[18px] border-muted-foreground/40 data-[state=checked]:border-primary" />
-                  <Label htmlFor="email" className="cursor-pointer text-sm text-foreground/80">Send via email</Label>
+                  <Label htmlFor="email" className="cursor-pointer text-sm font-normal text-foreground/80">Send via email</Label>
                 </div>
                 {projectId && (
                   <>
                     <div className="flex items-center space-x-2.5">
                       <RadioGroupItem value="contributors" id="contributors" className="size-[18px] border-muted-foreground/40 data-[state=checked]:border-primary" />
-                      <Label htmlFor="contributors" className="cursor-pointer text-sm text-foreground/80">From contributors</Label>
+                      <Label htmlFor="contributors" className="cursor-pointer text-sm font-normal text-foreground/80">From contributors</Label>
                     </div>
                     <div className="flex items-center space-x-2.5">
                       <RadioGroupItem value="github_username" id="github_username" className="size-[18px] border-muted-foreground/40 data-[state=checked]:border-primary" />
-                      <Label htmlFor="github_username" className="cursor-pointer text-sm text-foreground/80">GitHub username</Label>
+                      <Label htmlFor="github_username" className="cursor-pointer text-sm font-normal text-foreground/80">GitHub username</Label>
                     </div>
                   </>
                 )}
@@ -337,18 +352,31 @@ export function AddHelperDrawer({ isOpen, onClose, projectId, onSubmit }: AddHel
                     Contributors can only be invited from projects linked to a GitHub repository.
                   </p>
                 ) : contributorsLoading ? (
-                  <div className="flex items-center justify-center py-8">
-                    <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                  <div className="flex items-center justify-center py-8" role="status" aria-busy="true">
+                    <Loader size={24} label="Loading contributors" />
                   </div>
                 ) : contributors.length === 0 ? (
                   <p className="text-sm text-muted-foreground py-2">No contributors found for this repository.</p>
+                ) : availableContributors.length === 0 ? (
+                  <p className="text-sm text-muted-foreground py-2">
+                    All contributors have already been invited or added as helpers.
+                  </p>
                 ) : (
-                  <div className="space-y-2.5 max-h-48 overflow-y-auto border border-border/60 rounded-xl bg-muted/30 p-3">
-                    <Button type="button" variant="outline" size="sm" onClick={selectAllContributors}>
-                      {selectedContributors.size === contributors.length ? "Deselect all" : "Select all"}
-                    </Button>
-                    <div className="space-y-1.5">
-                      {contributors.map((c: RepoContributor) => (
+                  <div className="border border-border/60 rounded-xl bg-muted/30">
+                    {/* Non-scrolling header: "Select all" stays visible while the list below scrolls. */}
+                    <div className="px-3 pt-3 pb-2.5">
+                      <Button type="button" variant="outline" size="sm" onClick={selectAllContributors}>
+                        {selectedContributors.size === availableContributors.length ? "Deselect all" : "Select all"}
+                      </Button>
+                    </div>
+                    {/*
+                      Scroll container sized for exactly five rows:
+                      row = py-2 (1rem) + 28px avatar (1.75rem) + 1px border top/bottom (0.125rem) = 2.875rem,
+                      gap = space-y-1.5 = 0.375rem, bottom padding = pb-3 = 0.75rem
+                      → 5 * 2.875rem + 4 * 0.375rem + 0.75rem = 16.625rem
+                    */}
+                    <div className="max-h-[16.625rem] overflow-y-auto px-3 pb-3 space-y-1.5">
+                      {availableContributors.map((c: RepoContributor) => (
                         <div
                           key={c.login}
                           className={`flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer transition-colors ${
@@ -421,9 +449,9 @@ export function AddHelperDrawer({ isOpen, onClose, projectId, onSubmit }: AddHel
                     className="rounded-xl border-border/60 hover:bg-muted/60"
                   >
                     {copied ? (
-                      <Check className="w-4 h-4 text-green-600" />
+                      <Icon name="fi-rr-check" className="text-green-600" />
                     ) : (
-                      <Copy className="w-4 h-4" />
+                      <Icon name="fi-rr-copy" />
                     )}
                   </Button>
                 </div>
@@ -455,7 +483,7 @@ export function AddHelperDrawer({ isOpen, onClose, projectId, onSubmit }: AddHel
                           setTimeout(() => setCopied(false), 2000)
                         }}
                       >
-                        <Copy className="w-4 h-4" />
+                        <Icon name="fi-rr-copy" />
                       </Button>
                     </div>
                   ))}

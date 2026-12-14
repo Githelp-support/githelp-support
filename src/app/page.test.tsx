@@ -24,6 +24,8 @@ vi.mock("@/contexts/project-context", () => ({ useProjectSelection: mocks.usePro
 vi.mock("@/hooks/useProjectRole", () => ({ useProjectRole: mocks.useProjectRole }))
 vi.mock("@/hooks/useDashboardStats", () => ({ useDashboardStats: mocks.useDashboardStats }))
 vi.mock("@/lib/supabase/client", () => ({ supabase: {} }))
+// Covered by its own tests; here it would need a QueryClient and seven queries.
+vi.mock("@/components/onboarding/onboarding-checklist", () => ({ OnboardingChecklist: () => null }))
 vi.mock("@/components/layout/sidebar", () => ({ Sidebar: () => <nav data-testid="sidebar" /> }))
 vi.mock("@/components/layout/header", () => ({
   Header: ({ title, subtitle }: { title: string; subtitle?: string }) => (
@@ -125,7 +127,7 @@ describe("Dashboard (admin Overview)", () => {
     expect(screen.getByText("Type")).toBeInTheDocument()
     expect(screen.getAllByText("Name")).toHaveLength(1)
 
-    const issueHeaderRow = screen.getByText("Type").parentElement!
+    const issueHeaderRow = screen.getByText("Type").closest("button")!.parentElement!
     expect(Array.from(issueHeaderRow.children).map((cell) => cell.textContent)).toEqual([
       "Type",
       "No of tickets",
@@ -173,8 +175,8 @@ describe("Dashboard (admin Overview)", () => {
 
     render(<Dashboard />)
 
-    expect(mocks.replace).toHaveBeenCalledWith("/helper/overview")
-    expect(screen.getByText("Loading…")).toBeInTheDocument()
+    expect(mocks.replace).toHaveBeenCalledWith("/helper/support/chat")
+    expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument()
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument()
   })
 })

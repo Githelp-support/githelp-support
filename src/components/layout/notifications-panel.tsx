@@ -1,5 +1,6 @@
 "use client"
-import { X } from "lucide-react"
+import { Icon } from "@/components/ui/icon"
+import { safeInternalPath } from "@/lib/safe-redirect"
 import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
@@ -51,11 +52,17 @@ interface NotificationsPanelProps {
   onMarkAllAsRead: () => void
   onNotificationClick: (notification: Notification) => void
   anchorRef?: RefObject<HTMLElement | null>
+  /**
+   * `below` (default): under the anchor, against the right edge of the screen
+   * (the TopBar bell). `right`: beside the anchor, top edges aligned (the
+   * sidebar's Inbox item).
+   */
+  placement?: "below" | "right"
 }
 
 // Default fallback position (matches the previous static `top-16 right-4`
 // placement when no anchor element is provided).
-const DEFAULT_POSITION = { top: 64, right: 16 }
+const DEFAULT_POSITION: { top: number; right?: number; left?: number } = { top: 64, right: 16 }
 // Vertical gap between the bottom of the anchor (bell icon) and the top of
 // the panel. Keeping this small ensures the panel hugs the bell icon
 // regardless of any content shifting the header vertically (e.g. a top
@@ -71,12 +78,13 @@ export function NotificationsPanel({
   onMarkAllAsRead,
   onNotificationClick,
   anchorRef,
+  placement = "below",
 }: NotificationsPanelProps) {
   const router = useRouter()
   const queryClient = useQueryClient()
   // false during SSR and hydration, true afterwards (the panel portals into document.body)
   const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false)
-  const [position, setPosition] = useState<{ top: number; right: number }>(DEFAULT_POSITION)
+  const [position, setPosition] = useState<{ top: number; right?: number; left?: number }>(DEFAULT_POSITION)
 
   // Keep the panel positioned relative to the bell icon so that anything
   // shifting the bell vertically (e.g. a top banner across the page) also
@@ -91,6 +99,10 @@ export function NotificationsPanel({
         return
       }
       const rect = anchor.getBoundingClientRect()
+      if (placement === "right") {
+        setPosition({ top: rect.top, left: rect.right + ANCHOR_GAP })
+        return
+      }
       // Only the vertical position needs to follow the bell icon — a horizontal
       // top banner shifts everything vertically but not horizontally, so the
       // right offset (matching the original `right-4`) is kept constant.
@@ -107,7 +119,7 @@ export function NotificationsPanel({
       window.removeEventListener("resize", updatePosition)
       window.removeEventListener("scroll", updatePosition, true)
     }
-  }, [isOpen, anchorRef])
+  }, [isOpen, anchorRef, placement])
 
   const stripQuotes = (text: string) => text.replace(/^["“”]+|["“”]+$/g, "")
 
@@ -122,7 +134,7 @@ export function NotificationsPanel({
       if (notificationType(notification) === "HELPER_REQUEST") {
         router.push("/helpers?view=requests")
       } else {
-        router.push(notification.route)
+        router.push(safeInternalPath(notification.route, "/notifications"))
       }
     }
     onClose()
@@ -133,18 +145,34 @@ export function NotificationsPanel({
     router.push("/notifications")
   }
 
-  if (!isOpen || !mounted) return null
+  // Keep the panel mounted for the exit animation (menu-out, 100ms).
+  const [present, setPresent] = useState(isOpen)
+  if (isOpen && !present) setPresent(true)
+  useEffect(() => {
+    if (isOpen) return
+    const t = setTimeout(() => setPresent(false), 120)
+    return () => clearTimeout(t)
+  }, [isOpen])
+
+  if (!present || !mounted) return null
 
   const panel = (
     <>
       <div
-        className="fixed w-96 bg-card shadow-2xl z-[2147483647] flex flex-col rounded-lg border border-border max-h-[80vh]"
-        style={{ top: `${position.top}px`, right: `${position.right}px` }}
+        role="dialog"
+        aria-label="Notifications"
+        data-state={isOpen ? "open" : "closed"}
+        className={`fixed w-115 max-w-[calc(100vw-2rem)] ${position.left !== undefined ? "origin-top-left" : "origin-top-right"} bg-card shadow-popover z-[2147483647] flex flex-col rounded-lg border border-border-subtle max-h-[80vh] data-[state=open]:animate-menu-in data-[state=closed]:animate-menu-out`}
+        style={
+          position.left !== undefined
+            ? { top: `${position.top}px`, left: `${position.left}px` }
+            : { top: `${position.top}px`, right: `${position.right}px` }
+        }
       >
-        <div className="flex items-center justify-between px-[18px] py-[18px] border-b border-border">
-          <h2 className="text-[15px] font-semibold text-foreground">Notifications</h2>
-          <button onClick={onClose} className="p-1 hover:bg-muted rounded-md transition-colors cursor-pointer">
-            <X className="w-5 h-5 text-muted-foreground" />
+        <div className="flex items-center justify-between px-4 py-4 border-b border-border">
+          <h2 className="text-base font-subtitle text-foreground">Notifications</h2>
+          <button onClick={onClose} aria-label="Close notifications" className="p-1 hover:bg-surface-hover rounded-md transition-colors duration-fast ease-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40">
+            <Icon name="fi-rr-cross" size={5} className="text-muted-foreground" />
           </button>
         </div>
 
@@ -158,8 +186,16 @@ export function NotificationsPanel({
                 return (
                   <div
                     key={notification.id}
-                    className="p-4 border border-border rounded-lg hover:bg-muted cursor-pointer transition-colors"
+                    role="button"
+                    tabIndex={0}
+                    className="p-4 border border-border-subtle rounded-lg hover:bg-surface-hover cursor-pointer transition-colors duration-fast ease-out animate-enter focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40"
                     onClick={() => handleNotificationClick(notification)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault()
+                        handleNotificationClick(notification)
+                      }
+                    }}
                   >
                     <div className="flex items-start justify-between mb-2">
                       <span className={`text-xs font-medium uppercase tracking-wide ${notificationTypeColor(type)}`}>
@@ -168,7 +204,7 @@ export function NotificationsPanel({
                       <div className="flex items-center gap-2">
                         <span
                           className={`text-xs ${
-                            !notification.is_read ? "text-[#2E2D31]" : "text-[#868686]"
+                            !notification.is_read ? "text-foreground" : "text-text-tertiary"
                           }`}
                         >
                           {formatRelativeTime(notification.created_at)}
@@ -177,8 +213,9 @@ export function NotificationsPanel({
                       </div>
                     </div>
                     <p
-                      className={`text-[13px] leading-relaxed ${
-                        !notification.is_read ? "text-[#2E2D31]" : "text-[#868686]"
+                      title={stripQuotes(notification.content)}
+                      className={`text-ui leading-relaxed line-clamp-2 ${
+                        !notification.is_read ? "text-foreground" : "text-text-tertiary"
                       }`}
                     >
                       {stripQuotes(notification.content)}

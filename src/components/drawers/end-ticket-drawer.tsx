@@ -4,16 +4,24 @@ import { Button } from "@/components/ui/button"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
 import { DrawerPanel } from "@/components/ui/drawer-panel"
-import { Clock, Info } from "lucide-react"
+import { Icon } from "@/components/ui/icon"
+import { ProfileAvatar } from "@/components/ui/profile-avatar"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useState } from "react"
 import type { TimeEntry } from "./log-time-drawer"
-import { TimeEntryReviewStatusBadge } from "@/components/ticket-chat/time-entry-review"
+import { TimeEntriesReviewStatus } from "@/components/ticket-chat/time-entry-review"
 import { TIME_ENTRY_AUTO_ACCEPT_HOURS, describeAutoAcceptDeadline } from "@/lib/time-entries"
+import { cn } from "@/lib/utils"
 
 interface EndTicketDrawerProps {
   isOpen: boolean
   onClose: () => void
-  onEndTicket: (outcome: string) => void
+  /**
+   * Ends the ticket. May be async: the drawer stays open (and the button
+   * shows "Ending…") until it resolves, and stays open if it rejects so the
+   * helper can retry after the page's error toast.
+   */
+  onEndTicket: (outcome: string) => void | Promise<void>
   timeEntries?: TimeEntry[]
   /** Set when the customer has asked to end the session — shown as a reminder to log remaining time first. */
   userRequestedEnd?: boolean
@@ -39,6 +47,13 @@ export function EndTicketDrawer({
   requestTimeReviewPending,
 }: EndTicketDrawerProps) {
   const [supportOutcome, setSupportOutcome] = useState("")
+  const [ending, setEnding] = useState(false)
+
+  // The drawer stays mounted while closed (exit animation); reset the form on close.
+  const handleClose = () => {
+    setSupportOutcome("")
+    onClose()
+  }
 
   const formatTimeEntry = (entry: TimeEntry) => {
     return {
@@ -68,38 +83,45 @@ export function EndTicketDrawer({
     return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")} h`
   }
 
-  const handleEndTicket = () => {
-    onEndTicket(supportOutcome)
-    onClose()
+  const handleEndTicket = async () => {
+    if (ending) return
+    setEnding(true)
+    try {
+      await onEndTicket(supportOutcome)
+      handleClose()
+    } catch {
+      // The page already reported the failure; keep the drawer open to retry.
+    } finally {
+      setEnding(false)
+    }
   }
-
-  if (!isOpen) return null
 
   return (
     <DrawerPanel
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={handleClose}
       title="End ticket"
       footerClassName="border-t-0"
       footer={
         <div className="flex gap-3">
-          <Button variant="outline" onClick={onClose} className="flex-1">
+          <Button variant="outline" onClick={handleClose} className="flex-1">
             Cancel
           </Button>
           {needsSummary ? (
             <Button
               onClick={() => void onRequestTimeReview?.()}
-              disabled={requestTimeReviewPending}
+              loading={requestTimeReviewPending}
               title="The user confirms all logged time at once before the session ends"
               variant="default"
               className="flex-1"
             >
-              {requestTimeReviewPending ? "Sending…" : "Send summary to user"}
+              Send summary to user
             </Button>
           ) : (
             <Button
-              onClick={handleEndTicket}
+              onClick={() => void handleEndTicket()}
               disabled={!canEnd}
+              loading={ending}
               title={waitingForUser ? "Waiting for the user to confirm the logged time" : undefined}
               variant="default"
               className="flex-1"
@@ -110,19 +132,35 @@ export function EndTicketDrawer({
         </div>
       }
     >
-      <div className="flex-1 p-6 space-y-6 overflow-auto">
+      <div className="flex-1 p-6 space-y-6.5 overflow-auto">
         {userRequestedEnd && (
           <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-foreground">
             <p className="font-medium">The user has asked to end this session.</p>
             <p className="text-muted-foreground mt-1">
-              Make sure all your time is logged below before ending — ending finalises the ticket and the charge.
+              Make sure all your time is logged below before ending the ticket{" "}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="More information"
+                    className="inline-flex cursor-help items-center justify-center rounded-sm align-text-bottom text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40"
+                  >
+                    <Icon name="fi-rr-info" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  The user either confirms the total logged time or declines it with an explanation. If they decline the
+                  logged time, agree on the final time together in the chat. If the user doesn&apos;t respond within 24
+                  hours, the time is confirmed automatically. You can end the ticket once it&apos;s confirmed.
+                </TooltipContent>
+              </Tooltip>
             </p>
           </div>
         )}
         {needsSummary && (
           <div role="status" className="rounded-lg border border-brand-primary/30 bg-brand-primary/5 p-4 text-sm text-foreground">
             <p className="font-medium flex items-center gap-2">
-              <Clock className="h-4 w-4 text-brand-primary" />
+              <Icon name="fi-rr-clock" className="text-brand-primary" />
               {pendingReview.length === 1
                 ? "1 logged entry needs the user's confirmation."
                 : `${pendingReview.length} logged entries need the user's confirmation.`}
@@ -137,7 +175,7 @@ export function EndTicketDrawer({
         {waitingForUser && (
           <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-foreground">
             <p className="font-medium flex items-center gap-2">
-              <Clock className="h-4 w-4 text-amber-700" />
+              <Icon name="fi-rr-clock" className="text-amber-700" />
               Waiting for the user to confirm the logged time.
             </p>
             <p className="text-muted-foreground mt-1">
@@ -153,16 +191,28 @@ export function EndTicketDrawer({
           <RadioGroup value={supportOutcome} onValueChange={setSupportOutcome}>
             <div className="flex items-center space-x-2">
               <RadioGroupItem value="able-to-help" id="able-to-help" />
-              <Label htmlFor="able-to-help" className="text-sm text-muted-foreground">
+              <Label htmlFor="able-to-help" className="text-sm font-normal text-muted-foreground">
                 Was able to help
               </Label>
             </div>
             <div className="flex items-center space-x-2">
               <RadioGroupItem value="not-able-to-help" id="not-able-to-help" />
-              <Label htmlFor="not-able-to-help" className="text-sm text-muted-foreground flex items-center gap-2">
+              <Label htmlFor="not-able-to-help" className="text-sm font-normal text-muted-foreground">
                 Was not able to help
-                <Info className="w-4 h-4 text-muted-foreground" />
               </Label>
+              {/* Sibling of the Label, not a child: hovering or clicking it must not toggle the radio. */}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="More information"
+                    className="inline-flex cursor-help items-center justify-center rounded-sm text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40"
+                  >
+                    <Icon name="fi-rr-info" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>Consider not logging any time, if you weren&apos;t able to help the user.</TooltipContent>
+              </Tooltip>
             </div>
           </RadioGroup>
         </div>
@@ -177,40 +227,50 @@ export function EndTicketDrawer({
                   <div key={entry.id} className="py-2">
                     <div className="flex items-center justify-between mb-1">
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 bg-muted rounded-full flex items-center justify-center">
-                          <span className="text-xs text-muted-foreground">{formatted.type === "Together" ? "T" : "S"}</span>
-                        </div>
+                        <ProfileAvatar
+                          id={entry.helperUser?.id ?? entry.helperId}
+                          name={entry.helperUser?.name}
+                          avatarUrl={entry.helperUser?.avatarUrl ?? null}
+                          size="sm"
+                          radius="8.25px"
+                          className="w-6 h-6"
+                        />
                         <div>
                           <p className="text-sm font-medium text-foreground">{formatted.type}</p>
                           <p className="text-xs text-muted-foreground">{formatted.date}</p>
                         </div>
                       </div>
-                      <span className="text-sm text-muted-foreground">{formatted.hours}</span>
+                      <span
+                        className={cn(
+                          "text-sm text-muted-foreground",
+                          entry.reviewStatus === "declined" && "line-through",
+                        )}
+                      >
+                        {formatted.hours}
+                      </span>
                     </div>
-                    {entry.note && <p className="text-xs text-muted-foreground mt-1 ml-11">{entry.note}</p>}
-                    {entry.reviewStatus && (
-                      <div className="mt-1 ml-11">
-                        <TimeEntryReviewStatusBadge status={entry.reviewStatus} auto={entry.autoAccepted} />
-                      </div>
-                    )}
-                    {entry.reviewStatus === "declined" && entry.declineReason && (
-                      <p className="text-xs text-muted-foreground mt-1 ml-11 italic">Reason: {entry.declineReason}</p>
+                    {entry.note && <p className="text-xs text-muted-foreground mt-1 ml-9">{entry.note}</p>}
+                    {entry.reviewStatus === "declined" && (
+                      <p className="text-xs text-muted-foreground mt-1 ml-9 italic">
+                        Declined{entry.declineReason ? `: ${entry.declineReason}` : ""}
+                      </p>
                     )}
                   </div>
                 )
               })}
               <div className="border-t border-border pt-3 flex items-center justify-between">
-                <span className="text-sm font-medium text-foreground">Total time (excl. declined)</span>
+                <span className="text-sm font-medium text-foreground">Total time</span>
                 <span className="text-sm font-medium text-foreground">{getTotalTime()}</span>
               </div>
+              <TimeEntriesReviewStatus entries={timeEntries} />
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground text-center py-4">No time logged yet</p>
+            <p className="text-sm text-muted-foreground py-4">No time logged yet</p>
           )}
         </div>
 
         <div className="bg-muted/50 rounded-lg p-4 border border-border">
-          <h4 className="text-[13px] font-semibold text-foreground mb-2">Completed support</h4>
+          <h4 className="text-ui font-semibold text-foreground mb-2">Completed support</h4>
           <p className="text-sm text-muted-foreground leading-relaxed">
             If the support was completed successfully, log the time spent. If you were not able to help, consider
             adjusting any time spent, in accordance with the user&apos;s expectations and actual delivery.

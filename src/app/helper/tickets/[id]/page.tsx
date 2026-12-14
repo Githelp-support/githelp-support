@@ -1,13 +1,14 @@
 "use client"
 
 import { Header } from "@/components/layout/header"
-import { Sidebar } from "@/components/layout/sidebar"
+import { useSetProjectPageHref } from "@/components/layout/app-shell"
+import { formatDateTime } from "@/lib/format"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
-import { AIRephraseModal } from "@/components/modals/ai-rephrase-modal"
 import { AttachImageModal } from "@/components/ticket-chat/attach-image-modal"
 import { EndTicketDrawer } from "@/components/drawers/end-ticket-drawer"
+import { cn } from "@/lib/utils"
 import { EndSessionRequestedHelperBanner } from "@/components/ticket-chat/end-session-request"
 import { CompletionBanner } from "@/components/ticket-chat/completion-banner"
 import { apiSenderBadge } from "@/components/ticket-chat/ticket-chat"
@@ -24,44 +25,54 @@ import {
   TIME_ENTRY_AUTO_ACCEPT_HOURS,
   describeAutoAcceptDeadline,
   formatTime,
+  isTimeReviewRejected,
+  MAX_TIME_ENTRY_MS,
+  type TimeReviewMessageMetadata,
 } from "@/hooks/useTimeEntries"
 import {
   DeleteTimeEntryDialog,
+  TimeEntriesReviewStatus,
   TimeEntryAwaitingApprovalBanner,
-  TimeEntryReviewStatusBadge,
+  TimeEntryRejectedBanner,
+  TimeReviewSystemMessage,
 } from "@/components/ticket-chat/time-entry-review"
 import { useCurrentHelper } from "@/hooks/useCurrentHelper"
-import { useProject } from "@/hooks/useProject"
+import { useProject, useProjectBranding } from "@/hooks/useProject"
 import { MarkdownContent } from "@/components/ticket-chat/markdown-content"
-import { TicketChatInput } from "@/components/ticket-chat/chat-input"
-import {
-  Plus,
-  Info,
-  Paperclip,
-  Smile,
-  Check,
-  Sparkles,
-  AtSign,
-  Mic,
-  Video,
-  Trash2,
-} from "lucide-react"
-import { useState, useRef, useEffect, useMemo, useCallback } from "react"
+import { TicketChatInput, composerPlaceholder } from "@/components/ticket-chat/chat-input"
+import { ChatAvatarSlot, ChatDayDivider, ChatMessageMeta, SystemNote } from "@/components/ticket-chat/chat-message-parts"
+import { TicketIdPill } from "@/components/ticket-chat/ticket-id-pill"
+import { ActiveTicketsList } from "@/components/ticket-chat/active-tickets-list"
+import { buildThreadRows, formatChatTime, formatDayDividerLabel } from "@/lib/chat-thread"
+import { Icon } from "@/components/ui/icon"
+import { Fragment, useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from "react"
 import NextLink from "next/link"
 import { useParams } from "next/navigation"
 import { useTicket, useUpdateTicket } from "@/hooks/useTickets"
 import { useTicketWithDetails } from "@/hooks/useTicketsWithDetails"
+import {
+  ClaimTicketButton,
+  GUEST_CLAIM_BLOCKED_COPY,
+  GuestAbandonedAction,
+  endAbandonedGuestTicketErrorAction,
+  ticketCreatorDisplayName,
+} from "@/components/ticket-chat/guest-ticket"
+import { HELPER_WELCOME_PREFIX, HELPER_WELCOME_SUFFIX, helperSystemMessageCopy, isCustomerOnlySystemKind, isFreeWelcomeDisclaimer, isGuestAbandoned, storedWelcomeIntro } from "@/lib/customer-chat-messages"
+import { CustomerChatIntro } from "@/components/ticket-chat/customer-chat-intro"
+import { useQueryClient } from "@tanstack/react-query"
+import { GuestName } from "@/components/ui/guest-name"
+import { guestLabel } from "@/lib/guest-label"
 import { useTicketPaymentStatus } from "@/hooks/useTicketPaymentStatus"
 import { useCaptureTicket } from "@/hooks/useCaptureTicket"
 import { useTicketCompletion } from "@/hooks/useApiAccess"
 import { useTicketMessages, useSendMessage } from "@/hooks/useTicketMessages"
 import { useRealtimeMessages } from "@/hooks/useRealtimeMessages"
 import { useRealtimeTicket } from "@/hooks/useRealtimeTicket"
-import { SidebarSectionHeading, SidebarDivider } from "@/components/ticket-chat/sidebar-section"
-import { useRightSidebarCollapsed, RightSidebarCollapseToggle } from "@/components/ticket-chat/right-sidebar-collapse"
+import { SidebarSectionHeading, SidebarDivider, SidebarEmptyText } from "@/components/ticket-chat/sidebar-section"
+import { useRightSidebarCollapsed, RightSidebarHeaderToggle } from "@/components/ticket-chat/right-sidebar-collapse"
 import { useTicketParticipants, useClaimTicket, useEnsureParticipant, useUpdateLastReadMessage, type ParticipantWithUser } from "@/hooks/useTicketParticipants"
 import { useProjectPaymentSettings } from "@/hooks/useProject"
-import { formatTicketRates, isFreeSupport } from "@/lib/ticket-pricing"
+import { formatTicketRates, isFlatFeePricing, isFreeSupport } from "@/lib/ticket-pricing"
 import { useHelperClaimedTicketsSidebar, useAdminActiveTicketsSidebar } from "@/hooks/useHelperTickets"
 import { useProjectRole } from "@/hooks/useProjectRole"
 import { useAddSelfAsHelper } from "@/hooks/useHelpers"
@@ -77,17 +88,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { UserPlus } from "lucide-react"
 import { prepareOutgoingMessage } from "@/lib/code-format"
 import { appendToDraft } from "@/lib/ticket-attachments"
 import { useTicketAttachmentUpload } from "@/hooks/useTicketAttachments"
 import { ILLUSTRATIVE_BUTTON_TOOLTIP } from "@/lib/constants"
+import { ListSkeleton } from "@/components/ui/skeleton"
 
 interface Message {
   id: string
   sender: "user" | "helper" | "system"
   content: string
   timestamp: string
+  /** Raw ISO time of a persisted message. Absent on the synthetic "claimed" row. Drives day dividers and grouping. */
+  createdAt?: string
   avatar?: string
   senderName?: string
   senderId?: string
@@ -97,13 +110,29 @@ interface Message {
   metadataKind?: string
   /** `time_entries_confirmed` message in which the user declined at least one entry. */
   hasDeclines?: boolean
-  /** `metadata.time_entry_id` of a `time_logged` system message. */
-  timeEntryId?: string
+  /** Raw `metadata` of the persisted message (read by `TimeReviewSystemMessage`). */
+  metadata?: TimeReviewMessageMetadata
   /** "AI agent" / "via AI assistant" for messages posted through the GitHelp API. */
   apiBadge?: string | null
 }
 
-const HELPER_PAYMENT_AUTHORIZED_MESSAGE = "Ticket claimed and payment authorized - you can now start tracking time."
+/** "HH:MM" for a message: from its raw time, else the time part of its formatted timestamp. */
+function messageTime(msg: Message): string | null {
+  if (msg.createdAt) return formatChatTime(msg.createdAt)
+  return msg.timestamp.match(/\d{2}:\d{2}$/)?.[0] ?? null
+}
+
+/** Toast for a failed capture: only card problems mention updating the card. */
+function notifyCaptureError(error: Error, cardHint: string) {
+  const code = (error as { code?: string }).code
+  if (code === "capture_recorded_in_stripe_only") {
+    toast.info("Payment captured", { description: "It will be recorded automatically in a few minutes." })
+  } else if (code === "not_ticket_helper_or_admin" || code === "ticket_not_ended" || code === "charge_outcome_unknown") {
+    toast.error("Payment not captured yet", { description: error.message })
+  } else {
+    toast.error(`Payment failed: ${error.message}`, { description: cardHint })
+  }
+}
 
 export default function TicketDetailPage() {
   const params = useParams()
@@ -113,8 +142,14 @@ export default function TicketDetailPage() {
   const [justClaimedLocal, setJustClaimedLocal] = useState(false)
   const [justEndedLocal, setJustEndedLocal] = useState(false)
   const [endOutcome, setEndOutcome] = useState<string | null>(null)
+  const [isEndingAbandoned, setIsEndingAbandoned] = useState(false)
+  const queryClient = useQueryClient()
   const [userHasSLA, setUserHasSLA] = useState(false)
-  const [isRephraseModalOpen, setIsRephraseModalOpen] = useState(false)
+  // In-flight guard for sending: `sendMessage.isPending` only flips once the
+  // insert starts, after the (lazy-loaded) formatter has run, so a fast
+  // double Enter would otherwise send twice.
+  const [isSending, setIsSending] = useState(false)
+  const sendingRef = useRef(false)
   const [isEndTicketDrawerOpen, setIsEndTicketDrawerOpen] = useState(false)
   const [isLogTimeDrawerOpen, setIsLogTimeDrawerOpen] = useState(false)
   const [isAddSelfAsHelperDialogOpen, setIsAddSelfAsHelperDialogOpen] = useState(false)
@@ -123,15 +158,38 @@ export default function TicketDetailPage() {
   // Collapsed state is shared across views via localStorage (see
   // right-sidebar-collapse.tsx).
   const { isCollapsed, setCollapsed } = useRightSidebarCollapsed()
+  // Below lg the right panel is an off-canvas sheet.
+  const [mobilePanelOpen, setMobilePanelOpen] = useState(false)
 
   // Fetch ticket and messages
-  const { data: ticket, isLoading: ticketLoading } = useTicket(ticketId)
+  const { data: ticket, isLoading: ticketLoading, isError: ticketError } = useTicket(ticketId)
   const { data: ticketDetails } = useTicketWithDetails(ticketId)
+  // Opened by a visitor who hasn't signed in: helpers can reply, but nobody
+  // can claim / log time / bill until they do. Realtime clears the flag after
+  // adoption (adopt-guest-tickets), which re-enables the claim button.
+  const isGuestTicket = !!(ticket as { guest?: boolean } | null | undefined)?.guest
+  // Name shown for the guest who opened the ticket: their email if we have
+  // one, else "Guest · " + a short code from their (anonymous) user id.
+  const creatorGuestId = ticket?.created_by ?? null
+  const creatorGuestEmail = ticketDetails?.user?.email ?? null
+  const creatorGuest = useMemo(
+    () => (isGuestTicket ? guestLabel({ id: creatorGuestId, email: creatorGuestEmail }) : null),
+    [isGuestTicket, creatorGuestId, creatorGuestEmail],
+  )
+  const isGuestCreator = (id: string | null | undefined) => !!creatorGuest && !!id && id === creatorGuestId
   // Fetch payment settings (the payment gate needs them: free support opens it)
   const { data: paymentSettings } = useProjectPaymentSettings(ticket?.project_id || "")
+  // Billing uses the prices snapshotted when the ticket was opened; prefer them over
+  // the live project settings so the helper sees what the customer will be charged.
+  const pricingSnapshot = (ticket as { pricing_snapshot?: Record<string, number> | null } | undefined)?.pricing_snapshot
+  const effectivePricing = pricingSnapshot && paymentSettings ? { ...paymentSettings, ...pricingSnapshot } : paymentSettings
   const paymentGate = useTicketPaymentStatus(ticketId, {
     slaId: (ticketDetails as { sla_id?: string | null } | undefined)?.sla_id ?? null,
-    isFree: isFreeSupport(paymentSettings),
+    isFree: isFreeSupport(effectivePricing),
+    ticketStatus: ticket?.status ?? null,
+    // Flat fee follows the ticket's snapshot only, like the DB gate (legacy
+    // tickets without a snapshot keep needing an authorized hold).
+    isFlatFee: !!pricingSnapshot && isFlatFeePricing(effectivePricing),
   })
   const { data: messagesData, isLoading: messagesLoading } = useTicketMessages(ticketId)
   const sendMessage = useSendMessage()
@@ -155,6 +213,15 @@ export default function TicketDetailPage() {
   // Admin but not yet registered as helper - must add self before claiming or logging time
   const projectId = ticket?.project_id ?? ""
   const { data: project } = useProject(projectId)
+  const { data: brandingData } = useProjectBranding(projectId)
+  // Publish the sidebar's "Open project page" link for the ticket's project.
+  useSetProjectPageHref(
+    project?.slug
+      ? `/support/${encodeURIComponent(project.slug)}`
+      : projectId
+        ? `/support?project=${encodeURIComponent(projectId)}`
+        : undefined
+  )
   const { data: projectRole } = useProjectRole(projectId || undefined)
   const isAdmin = projectRole === "admin"
   const completion = useTicketCompletion()
@@ -217,10 +284,18 @@ export default function TicketDetailPage() {
     () => timeEntries.filter((entry) => entry.reviewStatus === "pending").length,
     [timeEntries]
   )
-  const timeEntriesById = useMemo(() => new Map(timeEntries.map((entry) => [entry.id, entry])), [timeEntries])
   
-  // Format payment values (convert cents to dollars)
-  const { startPrice, first60Price, after60Price } = formatTicketRates(paymentSettings)
+  // Format payment values (convert cents to dollars); null until the project
+  // has a payment settings row — no placeholder prices.
+  const rates = formatTicketRates(effectivePricing)
+
+  // The stored welcome message renders like the customer's intro, with the
+  // rate snapshot and time it was posted with (same for user, helper, admin).
+  const welcomeIntro = storedWelcomeIntro({
+    messages: messagesData,
+    ticket,
+    fallback: { rates, isFree: isFreeSupport(effectivePricing) },
+  })
 
   // Set up real-time subscriptions
   useRealtimeMessages(ticketId)
@@ -263,15 +338,17 @@ export default function TicketDetailPage() {
         created_at: "",
         user: {
           id: creatorId,
-          name: (creatorUser as { name?: string })?.name ?? "User",
+          name: ticketCreatorDisplayName((creatorUser as { name?: string })?.name, isGuestTicket),
           avatar_url: (creatorUser as { avatar_url?: string | null })?.avatar_url ?? null,
         },
       })
     }
     return list
-  }, [participants, ticket?.created_by, ticketDetails?.user])
+  }, [participants, ticket?.created_by, ticketDetails?.user, isGuestTicket])
 
   const isTicketEnded = (ticket?.status === "completed" || ticket?.status === "cancelled") || justEndedLocal
+  // When the ticket was closed, for the time on the "Ticket ended" row.
+  const endedAt = ticket?.completed_at ?? ticket?.cancelled_at ?? null
 
   // Customer asked to end the session (tickets.end_requested_at, realtime via
   // useRealtimeTicket). Only the helper can actually end — they log remaining
@@ -310,11 +387,31 @@ export default function TicketDetailPage() {
     prevTimeReviewRequestedAtRef.current = timeReviewRequestedAt
     if (prev === undefined || isTicketEnded) return
     if (prev && !timeReviewRequestedAt) {
-      toast.info("The logged time summary has been resolved.", {
-        description: "Check the chat for the outcome, then end the session from End ticket.",
-      })
+      if (pendingReviewCount > 0) {
+        // Time changed after the summary was sent; the backend withdrew it.
+        toast.info("The summary was withdrawn because the logged time changed.", {
+          description: "Send the updated summary to the user before ending the session.",
+        })
+      } else {
+        toast.info("The logged time summary has been resolved.", {
+          description: "Check the chat for the outcome, then end the session from End ticket.",
+        })
+      }
     }
+    // pendingReviewCount is read at the moment the request clears; not a trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeReviewRequestedAt, isTicketEnded])
+
+  // The user rejected the whole summary and no newer one has been sent. Read
+  // from the chat (the rejection is a `time_entries_confirmed` message), so it
+  // clears as soon as the helper sends a new summary or the ticket ends.
+  const timeReviewRejected = useMemo(
+    () =>
+      !isTicketEnded &&
+      !timeReviewRequested &&
+      isTimeReviewRejected((messagesData ?? []).map((msg) => msg.metadata as TimeReviewMessageMetadata)),
+    [isTicketEnded, timeReviewRequested, messagesData]
+  )
 
   const handleRequestTimeEntryReview = async () => {
     if (!ticketId) return
@@ -336,11 +433,42 @@ export default function TicketDetailPage() {
     }
   }
 
-  const isClaimed =
+  // Who may do what on this ticket. Server-side the `tickets` UPDATE trigger
+  // only lets the claimed participant (or a project admin) change status, so
+  // the UI mirrors that: other helpers get a read-only view.
+  const isClaimedByMe =
     justClaimedLocal ||
-    (participants && currentUser?.id && participants.some((p) => p.participant_id === currentUser.id && p.claimed === true)) ||
+    (!!currentUser?.id &&
+      !!participants?.some((p) => p.participant_id === currentUser.id && p.claimed === true))
+  const isClaimed =
+    isClaimedByMe ||
+    !!participants?.some((p) => p.claimed) ||
     ticket?.status === "claimed" ||
     ticket?.status === "in-progress"
+  const canManageTicket = isClaimedByMe || isAdmin
+  const isTicketCreator = !!currentUser?.id && ticket?.created_by === currentUser.id
+  // Claiming is only offered on an open, unclaimed ticket to someone other
+  // than the person who asked for help (the backend rejects both anyway).
+  const canClaim = !!currentUser?.id && !isClaimed && !isTicketEnded && !isTicketCreator
+  const canChat = !isTicketEnded && !!currentUser?.id
+
+  // The guest closed the chat window and has not come back (latest presence
+  // note is `guest_abandoned`, ticket still open). Any helper or admin of the
+  // project may then end the ticket, although a guest ticket can't be claimed;
+  // the database checks the role. A `guest_returned` message (realtime) clears it.
+  const guestAbandoned =
+    isGuestTicket && !isTicketEnded && !isTicketCreator && !!currentUser?.id && isGuestAbandoned(messagesData, ticket?.status)
+  // The action sits under the note that explains it: the latest `guest_abandoned`.
+  const guestAbandonedMessageId = useMemo(() => {
+    if (!guestAbandoned || !messagesData) return null
+    for (let i = messagesData.length - 1; i >= 0; i--) {
+      const m = messagesData[i]
+      if (m.sender_type === "system" && (m.metadata as { kind?: string } | null | undefined)?.kind === "guest_abandoned") {
+        return m.id
+      }
+    }
+    return null
+  }, [guestAbandoned, messagesData])
 
   // Transform messages to UI format; prepend synthetic "claimed" message when ticket is claimed
   const messages: Message[] = useMemo(() => {
@@ -350,13 +478,7 @@ export default function TicketDetailPage() {
         id: "system-claimed",
         sender: "system",
         content: "Ticket is claimed",
-        timestamp: new Date().toLocaleString("en-GB", {
-          day: "2-digit",
-          month: "2-digit",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
+        timestamp: formatDateTime(new Date()),
         avatar: claimer.name?.[0]?.toUpperCase() || "H",
         senderName: claimer.name || "Helper",
         senderId: claimer.id,
@@ -366,21 +488,21 @@ export default function TicketDetailPage() {
     }
     if (!messagesData) return list
     return list.concat(
-      messagesData.map((msg): Message => ({
+      messagesData
+        // A free ticket's intro already says it is free; its stored disclaimer would repeat it.
+        .filter((msg) => !(msg.sender_type === "system" && isFreeWelcomeDisclaimer(msg.metadata as Record<string, unknown> | null)))
+        // Customer-only notes (the "Thank you for reaching out!" auto reply) stay out of the helper thread.
+        .filter((msg) => !(msg.sender_type === "system" && isCustomerOnlySystemKind((msg.metadata as { kind?: string } | null | undefined)?.kind)))
+        .map((msg): Message => ({
         id: msg.id,
         sender: msg.sender_type === "user" ? "user" : msg.sender_type === "helper" ? "helper" : "system",
-        // The stored payment_authorized text is worded for the customer; helpers/admins get their own.
+        // The stored payment_authorized / payment_required texts are worded for the customer; helpers/admins get their own.
         content:
-          msg.sender_type === "system" && (msg.metadata as { kind?: string } | null | undefined)?.kind === "payment_authorized"
-            ? HELPER_PAYMENT_AUTHORIZED_MESSAGE
-            : msg.content,
-        timestamp: new Date(msg.created_at).toLocaleString("en-GB", {
-          day: "2-digit",
-          month: "2-digit",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
+          (msg.sender_type === "system"
+            ? helperSystemMessageCopy((msg.metadata as { kind?: string } | null | undefined)?.kind)
+            : null) ?? msg.content,
+        timestamp: formatDateTime(msg.created_at),
+        createdAt: msg.created_at,
         avatar: msg.sender?.name?.[0]?.toUpperCase() || "U",
         senderName: msg.sender?.name || (msg.sender_type === "user" ? "User" : "Unknown"),
         senderId: msg.sender_id ?? msg.sender?.id,
@@ -388,7 +510,7 @@ export default function TicketDetailPage() {
         type: undefined,
         metadataKind: (msg.metadata as { kind?: string } | null | undefined)?.kind,
         hasDeclines: ((msg.metadata as { declined?: unknown[] } | null | undefined)?.declined?.length ?? 0) > 0,
-        timeEntryId: (msg.metadata as { time_entry_id?: string } | null | undefined)?.time_entry_id,
+        metadata: msg.metadata as TimeReviewMessageMetadata,
         apiBadge: apiSenderBadge({
           senderType: msg.sender_type === "user" ? "user" : msg.sender_type === "helper" ? "helper" : "system",
           paymentMetadata: (msg.metadata as Record<string, unknown> | null | undefined) ?? null,
@@ -396,41 +518,27 @@ export default function TicketDetailPage() {
       }))
     )
   }, [messagesData, isClaimed, claimer])
+  // Messages present when the thread first loaded don't animate; later ones do.
+  // (State set during render, once, when the first non-empty thread arrives.)
+  const [initialMessageIds, setInitialMessageIds] = useState<Set<string> | null>(null)
+  if (initialMessageIds === null && messagesData && messagesData.length > 0) {
+    setInitialMessageIds(new Set(messages.map((m) => m.id)))
+  }
+  const isNewMessage = (id: string) => initialMessageIds !== null && !initialMessageIds.has(id)
 
-  /** First user message in the chat, or ticket description as fallback (for "Info about issue"). */
-  const firstIssueMessage = useMemo(() => {
-    const ticketCreatorId =
-      (ticketDetails?.user as { id?: string } | undefined)?.id ?? ticket?.created_by ?? undefined
-    const ticketCreatorAvatarUrl =
-      (ticketDetails?.user as { avatar_url?: string | null } | undefined)?.avatar_url ?? null
+  /** Name in the helper-side welcome line: "Guest" for guest tickets, else the creator's name. */
+  const welcomeUserName = useMemo(() => {
+    if (isGuestTicket) return "Guest"
     const firstUser = messagesData?.find((m: { sender_type: string }) => m.sender_type === "user")
-    if (firstUser) {
-      return {
-        content: firstUser.content,
-        senderName: (firstUser as { sender?: { name?: string } }).sender?.name ?? ticketDetails?.user?.name ?? "User",
-        senderId: (firstUser as { sender_id?: string }).sender_id ?? ticketCreatorId,
-        senderAvatarUrl:
-          (firstUser as { sender?: { avatar_url?: string | null } }).sender?.avatar_url ?? ticketCreatorAvatarUrl,
-        timestamp: firstUser.created_at,
-      }
-    }
-    if (ticket?.description || ticketDetails?.description) {
-      return {
-        content: ticket?.description ?? ticketDetails?.description ?? "",
-        senderName: ticketDetails?.user?.name ?? "User",
-        senderId: ticketCreatorId,
-        senderAvatarUrl: ticketCreatorAvatarUrl,
-        timestamp: ticket?.created_at ?? "",
-      }
-    }
-    return {
-      content: "",
-      senderName: ticketDetails?.user?.name ?? "User",
-      senderId: ticketCreatorId,
-      senderAvatarUrl: ticketCreatorAvatarUrl,
-      timestamp: ticket?.created_at ?? "",
-    }
-  }, [messagesData, ticket?.description, ticket?.created_at, ticket?.created_by, ticketDetails?.user, ticketDetails?.description])
+    return (
+      ticketDetails?.user?.name ||
+      (firstUser as { sender?: { name?: string } } | undefined)?.sender?.name ||
+      "User"
+    )
+  }, [isGuestTicket, ticketDetails?.user, messagesData])
+
+  /** The stored welcome row, rendered as the intro (it carries the ticket actions). */
+  const hasWelcomeRow = messages.some((m) => m.sender === "system" && m.metadataKind === "welcome")
 
   // Images attached via the toolbar button, paste or drag & drop end up as
   // markdown in the draft message.
@@ -443,24 +551,65 @@ export default function TicketDetailPage() {
     handleImageAttached,
   )
 
+  // Scroll container (the thread) and the sentinel after the last message.
+  const scrollBoxRef = useRef<HTMLDivElement>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   const scrollToBottom = () => {
     // block:"nearest" keeps the scroll local to the messages container; with
     // block:"start" (default) the browser also scrolls ancestor scrollers —
     // including the window — if the document is ever taller than the viewport.
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" })
+    messagesEndRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" })
   }
 
-  useEffect(() => {
+  // Opening a ticket (first render, another ticket id, or its history
+  // arriving from the server) jumps straight to the newest message. Messages
+  // that come in after that scroll smoothly.
+  const hasHistory = messages.some((m) => !!m.createdAt)
+  const anchorRef = useRef<{ key: string; history: boolean } | null>(null)
+  useLayoutEffect(() => {
+    const anchor = anchorRef.current
+    const sameThread = anchor !== null && anchor.key === ticketId
+    const opening = !sameThread || (!anchor.history && hasHistory)
+    anchorRef.current = { key: ticketId, history: hasHistory || (sameThread && anchor.history) }
+    if (opening) {
+      const box = scrollBoxRef.current
+      if (box) box.scrollTop = box.scrollHeight
+      return
+    }
     // Defer to after layout so the (tall) ended/outcome summary — which renders
     // based on ticket status, not message count — is measured before we scroll.
     const id = requestAnimationFrame(() => scrollToBottom())
     return () => cancelAnimationFrame(id)
-  }, [messages, isTicketEnded])
+  }, [ticketId, messages, isTicketEnded, hasHistory])
+
+  // Day dividers and sender grouping. The first divider sits at the top of the
+  // thread and takes the ticket's creation date.
+  const ticketCreatedAt = ticket?.created_at
+  const { rows, topDayLabel } = useMemo(() => {
+    const now = new Date()
+    const built = buildThreadRows(messages, now)
+    const introDate = ticketCreatedAt ? new Date(ticketCreatedAt) : null
+    const top =
+      introDate && !Number.isNaN(introDate.getTime())
+        ? formatDayDividerLabel(introDate, now)
+        : (built[0]?.showDayDivider ?? formatDayDividerLabel(now, now))
+    return { rows: built, topDayLabel: top }
+  }, [messages, ticketCreatedAt])
+
+  // A helper has claimed the ticket or joined the chat (anyone but its creator).
+  const helperJoined =
+    !!claimer || !!participants?.some((p) => p.claimed || p.participant_id !== ticket?.created_by)
 
   const handleSendMessage = async () => {
     if (!message.trim() || !ticketId || !currentUser?.id) return
+    if (isTicketEnded) {
+      toast.error("This ticket is closed, so new messages can't be sent.")
+      return
+    }
+    if (sendingRef.current) return
+    sendingRef.current = true
+    setIsSending(true)
 
     try {
       const isAlreadyParticipant = participants?.some((p) => p.participant_id === currentUser.id)
@@ -480,6 +629,12 @@ export default function TicketDetailPage() {
       setMessage("")
     } catch (error) {
       console.error("Failed to send message:", error)
+      toast.error("Couldn't send your message. Please try again.", {
+        description: error instanceof Error ? error.message : undefined,
+      })
+    } finally {
+      sendingRef.current = false
+      setIsSending(false)
     }
   }
 
@@ -511,6 +666,20 @@ export default function TicketDetailPage() {
       console.error("Cannot claim ticket: missing ticketId or user")
       return
     }
+    if (canClaim && isGuestTicket) {
+      toast.error(GUEST_CLAIM_BLOCKED_COPY)
+      return
+    }
+    if (!canClaim) {
+      toast.error(
+        isTicketCreator
+          ? "You can't claim your own ticket."
+          : isTicketEnded
+            ? "This ticket is already closed."
+            : "This ticket has already been claimed.",
+      )
+      return
+    }
 
     if (!skipHelperCheck && isAdminButNotHelper) {
       setPendingAction("claim")
@@ -519,34 +688,60 @@ export default function TicketDetailPage() {
     }
 
     try {
-      // Atomic on the server: only if the ticket is still available (another
-      // helper or the project's AI agent may have taken it a moment ago), or
-      // already this helper's. This also places the payment hold.
+      // Claim the ticket (add/update participant with claimed=true)
       await claimTicket.mutateAsync({
         ticketId,
         participantId: currentUser.id,
       })
 
+      // Update ticket status to "claimed" if it's currently "available"
+      if (ticket?.status === "available") {
+        await updateTicket.mutateAsync({
+          id: ticketId,
+          updates: { status: "claimed" },
+        })
+      }
+
       // Log claimed event in tickets_events
-      await supabase.from("tickets_events").insert({
+      const { error: eventError } = await supabase.from("tickets_events").insert({
         ticket_id: ticketId,
         type: "claimed",
         payload: {},
       })
+      if (eventError) console.warn("Failed to log claimed event:", eventError)
 
       setJustClaimedLocal(true)
     } catch (error) {
       console.error("Failed to claim ticket:", error)
-      toast.error(error instanceof Error ? error.message : "Could not claim the ticket.")
+      const hint = (error as { hint?: string } | null)?.hint
+      if (hint === "claim_own_ticket") {
+        toast.error("You can't claim a ticket you opened yourself.", {
+          description: "Another helper or a project admin needs to take it.",
+        })
+        return
+      }
+      if (hint === "ticket_already_claimed") {
+        toast.error("Another helper has already claimed this ticket.")
+        return
+      }
+      if (hint === "guest_ticket_requires_sign_in") {
+        toast.error(GUEST_CLAIM_BLOCKED_COPY)
+        return
+      }
+      toast.error("Couldn't claim the ticket. Please try again.", {
+        description: error instanceof Error ? error.message : undefined,
+      })
     }
   }
 
-  const handleRephraseWithAI = () => {
-    setIsRephraseModalOpen(true)
-  }
-
+  /**
+   * End the ticket. The status update is awaited first: only once the database
+   * has accepted it does the UI flip to "ended", the audit event get written
+   * and the hold captured. If the update is rejected (e.g. by the column-guard
+   * trigger because this user isn't the claimed helper) the ticket stays open
+   * and the drawer stays up (it awaits the rejected promise).
+   */
   const handleEndTicket = async (outcome: string) => {
-    setIsEndTicketDrawerOpen(false)
     if (!ticketId) return
     // The customer may have completed the ticket meanwhile (completion
     // handshake), or it is an AI agent's ticket: never overwrite or re-capture.
@@ -572,7 +767,7 @@ export default function TicketDetailPage() {
         // Ending also resolves any outstanding customer "end session" request.
         updates: {
           status,
-          completed_at: completedAt,
+          ...(status === "completed" ? { completed_at: completedAt } : { cancelled_at: completedAt }),
           end_requested_at: null,
           end_requested_by: null,
           time_review_requested_at: null,
@@ -581,39 +776,94 @@ export default function TicketDetailPage() {
         onlyIfStatusIn: ["claimed", "in-progress"],
       })
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not end the ticket")
-      return
+      console.error("Failed to end ticket:", error)
+      const hint = (error as { hint?: string } | null)?.hint
+      toast.error("Couldn't end the ticket. It is still open.", {
+        description:
+          hint === "ticket_has_pending_time"
+            ? "Some logged time is still waiting for the user's confirmation. Send the summary first, or remove those entries."
+            : error instanceof Error
+              ? error.message
+              : "Please try again.",
+      })
+      throw error
     }
+
     setJustEndedLocal(true)
     setEndOutcome(outcome)
+    setIsEndTicketDrawerOpen(false)
 
-    // Log ended event
-    void supabase.from("tickets_events").insert({
+    // Log ended event (audit only; a failure here must not block the capture).
+    const { error: endedEventError } = await supabase.from("tickets_events").insert({
       ticket_id: ticketId,
       type: "ended",
       payload: {},
     })
+    if (endedEventError) console.warn("Failed to log ended event:", endedEventError)
 
-    // Capture the authorized hold and kick off payout distribution. Only when
-    // the helper actually helped (status=completed), the ticket isn't
-    // SLA-covered (those bill via metered usage), and a hold is in place
-    // (status=authorized). "Not able to help" leaves the hold to auto-expire.
+    // Capture and kick off payout distribution when the helper actually helped
+    // (status=completed) on a billable ticket (not SLA-covered, not free, some
+    // payment exists). The backend captures the open hold, or charges confirmed
+    // time to the saved card when a weekly renewal failed. "Not able to help"
+    // is never charged.
     const isSlaCovered = !!(ticketDetails as { sla_id?: string | null } | undefined)?.sla_id
-    if (status === "completed" && !isSlaCovered && paymentGate.status === "authorized") {
-      void supabase.from("tickets_events").insert({
-        ticket_id: ticketId,
-        type: "payment_processing",
-        payload: {},
-      })
+    const billable =
+      paymentGate.status !== "free" &&
+      paymentGate.status !== "none" &&
+      paymentGate.status !== "sla_covered"
+    if (status === "completed" && !isSlaCovered && billable) {
+      void supabase
+        .from("tickets_events")
+        .insert({ ticket_id: ticketId, type: "payment_processing", payload: {} })
+        .then(({ error: eventError }) => {
+          if (eventError) console.warn("tickets_events insert failed:", eventError.message)
+        })
       captureTicket.mutate(
         { ticketId },
         {
-          onError: (error) =>
-            toast.error(`Payment failed: ${error.message}`, {
-              description: "The user has been asked to update their card. You can also retry below.",
-            }),
+          onError: (error) => notifyCaptureError(error, "The user has been asked to update their card. You can also retry below."),
         },
       )
+    }
+  }
+
+  /**
+   * End a guest ticket whose guest has left. Goes straight to the RPC: no End
+   * ticket drawer, outcome or capture, since a guest ticket has no logged time
+   * and no payment.
+   */
+  const handleEndAbandonedGuestTicket = async () => {
+    if (!ticketId || isEndingAbandoned) return
+    const refetchTicketAndMessages = () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["ticket", ticketId] }),
+        queryClient.invalidateQueries({ queryKey: ["ticket-with-details", ticketId] }),
+        queryClient.invalidateQueries({ queryKey: ["ticket-messages", ticketId] }),
+      ])
+    setIsEndingAbandoned(true)
+    try {
+      const { error } = await supabase.rpc("end_abandoned_guest_ticket", { p_ticket_id: ticketId })
+      if (error) throw error
+      setJustEndedLocal(true)
+      toast.success("Ticket ended")
+      void refetchTicketAndMessages()
+      // Lists and sidebars that show this ticket's status.
+      for (const key of [
+        "tickets",
+        "tickets-with-details",
+        "helper-tickets",
+        "helper-claimed-tickets-sidebar",
+        "admin-active-tickets-sidebar",
+      ]) {
+        void queryClient.invalidateQueries({ queryKey: [key] })
+      }
+    } catch (error) {
+      console.error("Failed to end abandoned guest ticket:", error)
+      const action = endAbandonedGuestTicketErrorAction(error)
+      if (action.message) toast.error(action.message)
+      if (action.refetch) void refetchTicketAndMessages()
+    } finally {
+      setIsEndingAbandoned(false)
     }
   }
 
@@ -621,15 +871,26 @@ export default function TicketDetailPage() {
     // Here you would typically show a modal or navigate to a details page
   }
 
-  const originalTicketText =
-    "I have set up my event types, but they are not being discovered and it is not working as expected. Been trying to figure it out. Here is an example of one of my event types: [PurchaseEvent] public record PurchaseItem(string ItemId, string UserId, string PaymentMethodId);"
-
   const handleLogTime = (entry: TimeEntry) => {
     if (!currentHelperId || !ticketId) return
-    // entry.date from drawer is en-GB (dd/mm/yyyy) -> convert to YYYY-MM-DD
-    const dateParts = entry.date.split("/")
+    // entry.date from the drawer is dd.mm.yyyy -> convert to YYYY-MM-DD
+    const dateParts = entry.date.split(".")
     const dateIso = dateParts.length === 3 ? `${dateParts[2]}-${dateParts[1].padStart(2, "0")}-${dateParts[0].padStart(2, "0")}` : new Date().toISOString().slice(0, 10)
     const timeMilliseconds = (entry.hours * 3600 + entry.minutes * 60) * 1000
+    // The drawer validates, but never let a non-positive or absurd duration
+    // reach the database (there is no CHECK on time_milliseconds).
+    if (
+      !Number.isInteger(entry.hours) ||
+      !Number.isInteger(entry.minutes) ||
+      entry.hours < 0 ||
+      entry.minutes < 0 ||
+      entry.minutes >= 60 ||
+      timeMilliseconds < 60_000 ||
+      timeMilliseconds > MAX_TIME_ENTRY_MS
+    ) {
+      toast.error("Enter a duration between 1 minute and 24 hours.")
+      return
+    }
     createTimeEntry.mutate(
       {
         ticketId,
@@ -641,7 +902,9 @@ export default function TicketDetailPage() {
       },
       {
         onError: (error) =>
-          isPaymentNotAuthorizedError(error)
+          (error as { hint?: string } | null)?.hint === "guest_ticket_requires_sign_in"
+            ? toast.error("Time can be logged once the visitor has signed in.")
+            : isPaymentNotAuthorizedError(error)
             ? toast.error("Time can't be logged yet", {
                 description: "The payment for this ticket isn't authorized. Ask the user to add a payment method.",
               })
@@ -696,8 +959,31 @@ export default function TicketDetailPage() {
   const paymentSettled =
     paymentGate.status === "distributing" ||
     paymentGate.status === "completed" ||
-    captureTicket.isSuccess
-  const paymentFailed = captureTicket.isError || paymentGate.status === "failed"
+    (captureTicket.isSuccess && captureTicket.data?.status !== "processing")
+  // 403s and "Stripe captured but our row did not update" are not card failures:
+  // the hold is still (or already) captured, so never offer "update your card" for them.
+  const captureErrorCode = (captureTicket.error as { code?: string } | null)?.code
+  const captureNonCardError =
+    captureErrorCode === "capture_recorded_in_stripe_only" ||
+    captureErrorCode === "not_ticket_helper_or_admin" ||
+    captureErrorCode === "ticket_not_ended" ||
+    captureErrorCode === "charge_outcome_unknown"
+  // Settled per the payments rows (aggregated over all of them once the ticket
+  // is closed): a card error from this session's capture no longer means
+  // failed (a real decline also writes a failed row, which the rows reflect).
+  const settledByRows =
+    paymentGate.status === "distributing" ||
+    paymentGate.status === "completed" ||
+    paymentGate.status === "waived" ||
+    paymentGate.status === "refund_pending"
+  const paymentFailed =
+    !settledByRows && ((captureTicket.isError && !captureNonCardError) || paymentGate.status === "failed")
+  // Authorization / ordering errors: nothing was charged and the card is fine,
+  // so offer a neutral retry instead of leaving the panel on "Processing…".
+  const captureNeedsRetry =
+    captureErrorCode === "not_ticket_helper_or_admin" ||
+    captureErrorCode === "ticket_not_ended" ||
+    captureErrorCode === "charge_outcome_unknown"
   // Why it failed: Stripe's message from the payments row (realtime, survives
   // reloads), else from the last capture attempt in this session.
   const paymentFailureReason = paymentFailed
@@ -706,50 +992,159 @@ export default function TicketDetailPage() {
   const paymentProcessing =
     !paymentSettled &&
     !paymentFailed &&
+    !captureNeedsRetry &&
     (captureTicket.isPending ||
       paymentGate.status === "authorized" ||
-      paymentGate.status === "pending")
-  const chargedLabel = isCancelledEnd
-    ? "No charge"
-    : paymentGate.status === "free"
-      ? "Free support"
-    : paymentSettled && chargedSmallestUnit != null
-      ? `$${(chargedSmallestUnit / 100).toFixed(2)}`
-      : paymentProcessing
-        ? "Processing…"
-        : paymentFailed
-          ? "Failed"
-          : "—"
-  // Who got what out of the charge. Shown once the capture has settled.
+      paymentGate.status === "pending" ||
+      paymentGate.status === "processing")
+  const captureChargedNothing =
+    captureTicket.data?.status === "not_billable" || captureTicket.data?.status === "released"
   const formatUsd = (smallestUnit: number) => `$${(smallestUnit / 100).toFixed(2)}`
+  const chargedLabel =
+    // Cancelled after a weekly segment was captured: flagged for a refund.
+    paymentGate.status === "refund_pending"
+      ? paymentGate.capturedAmountSmallestUnit != null
+        ? `Refund pending (${formatUsd(paymentGate.capturedAmountSmallestUnit)} collected)`
+        : "Refund pending"
+      : isCancelledEnd
+        ? "No charge"
+        : paymentGate.status === "free"
+          ? "Free support"
+          : paymentSettled && chargedSmallestUnit != null
+            ? formatUsd(chargedSmallestUnit)
+            : paymentGate.status === "waived"
+              ? "No charge (amount below the card minimum)"
+              : captureChargedNothing
+                ? "No charge"
+                : paymentProcessing
+                  ? "Processing…"
+                  : paymentFailed
+                    ? "Failed"
+                    : "-"
+  // Who got what out of the charge. Shown once the capture has settled.
   const chargeSplits =
     !isCancelledEnd && paymentSettled && chargedSmallestUnit != null ? paymentGate.capturedSplits : null
   const billedHelperCount = new Set(
     timeEntries.filter((e) => e.reviewStatus !== "declined").map((e) => e.helperId),
   ).size
 
+  // A ticket hidden by RLS (or a bad id) used to render a blank page: the
+  // `.single()` read errors, and nothing else has data to show.
+  // Same for a soft-deleted ticket (an abandoned guest ticket is deleted after
+  // 24 h; an old notification can still link here).
+  if (ticketError || (!ticketLoading && (!ticket || !!ticket.deleted_at))) {
+    return (
+      <div className="flex-1 flex flex-col overflow-hidden bg-bg-subtle">
+        <div className="relative z-10">
+          <Header variant="chat" title="Ticket 404" showBackButton={true} />
+        </div>
+        <main className="flex-1 overflow-y-auto">
+          <div className="max-w-3xl mx-auto px-6 pt-37.5 pb-12">
+            <div className="bg-card rounded-lg p-8 shadow-sm border border-border-subtle text-left">
+              <h1 className="text-xl font-medium text-foreground mb-2">
+                Ticket not found
+              </h1>
+              <p className="text-sm text-muted-foreground mb-6">
+                This ticket may have been deleted, or it belongs to a project you are not a member of.
+              </p>
+              <NextLink href="/tickets">
+                <Button variant="default" size="sm">
+                  Back to tickets
+                </Button>
+              </NextLink>
+            </div>
+          </div>
+        </main>
+      </div>
+    )
+  }
+
+  const ticketActions = (
+    <>
+      {/* Action Buttons — claim only on an open, unclaimed ticket
+          (never for its creator); End ticket only for the claimed
+          helper or a project admin. */}
+      {canClaim && (
+        <ClaimTicketButton
+          isGuest={isGuestTicket}
+          pending={claimTicket.isPending}
+          onClaim={() => void handleClaimTicket()}
+        />
+      )}
+
+      {isClaimed && !isTicketEnded && canManageTicket && !isFixedAnswer && (
+        <div className="flex gap-3">
+          <Button variant="outline" size="sm" onClick={() => setIsEndTicketDrawerOpen(true)} className="cursor-pointer">
+            End ticket
+          </Button>
+        </div>
+      )}
+
+      {/* Abandoned guest ticket: not claimable, but any helper or
+          admin can end it (directly, without the drawer). */}
+      {guestAbandoned && !(isClaimed && canManageTicket) && (
+        <div className="flex gap-3">
+          <Button
+            variant="outline"
+            size="sm"
+            loading={isEndingAbandoned}
+            onClick={() => void handleEndAbandonedGuestTicket()}
+            className="cursor-pointer"
+          >
+            End ticket
+          </Button>
+        </div>
+      )}
+
+      {isClaimed && !isTicketEnded && !canManageTicket && (
+        <p className="text-ui text-muted-foreground">
+          {claimer?.name ? `${claimer.name} is handling this ticket.` : "Another helper is handling this ticket."}{" "}
+          You can read along, but only they (or a project admin) can log time or end it.
+        </p>
+      )}
+    </>
+  )
+
   return (
-    <div className="flex flex-1 min-h-0 overflow-hidden bg-bg-subtle">
-      <Sidebar />
+    // The AppShell content column is a vertical flex column: this row puts
+    // the right panel beside the chat column (TicketChat does the same).
+    <div className="flex-1 flex overflow-hidden">
       <div className="flex-1 flex flex-col overflow-hidden">
-        <div className="relative border-b border-border z-10">
+        <div className="relative z-10">
           <Header
+            variant="chat"
             title={`Ticket with ${project?.name || 'Support'}`}
             showBackButton={true}
-            inlineRightContent={
-              <span className="text-[13px] font-normal font-mono tabular-nums text-muted-foreground/80">ID: {ticketId}</span>
+            inlineRightContent={<TicketIdPill id={ticketId} />}
+            actions={
+              <>
+                {isClaimed && !isTicketEnded && canManageTicket && !isFixedAnswer && (
+                  <Button type="button" variant="outline" onClick={() => setIsEndTicketDrawerOpen(true)}>
+                    <Icon name="fi-rr-sign-out-alt" />
+                    End session
+                  </Button>
+                )}
+                <RightSidebarHeaderToggle
+                  isCollapsed={isCollapsed}
+                  onToggle={setCollapsed}
+                  mobileOpen={mobilePanelOpen}
+                  onMobileToggle={() => setMobilePanelOpen((v) => !v)}
+                />
+              </>
             }
           />
         </div>
-        <main className="flex-1 flex overflow-hidden">
-          {/* Main Content */}
-          <div className="flex-1 flex flex-col">
+        {/* Chat area: white from below the header down to the composer. */}
+        <main className="flex-1 flex overflow-hidden bg-background">
+          {/* Main Content (min-w-0: the column must shrink to the viewport on phones) */}
+          <div className="flex-1 flex flex-col min-w-0">
             {/* Messages Area */}
             <div className="flex-1 flex flex-col min-h-0">
-              <div className="flex-1 p-4 flex flex-col min-h-0">
-                {/* Chat Messages Container */}
+                {/* Messages: the scroll container */}
                 <div
-                  className="bg-white rounded-[10px] shadow-[0px_4px_15px_0px_rgba(134,140,152,0.2)] flex-1 overflow-auto"
+                  ref={scrollBoxRef}
+                  data-slot="chat-scroll"
+                  className="flex-1 min-h-0 overflow-auto"
                   onLoadCapture={(e) => {
                     // Images load after the initial scroll and push the thread
                     // down; keep it pinned to the bottom if it was there.
@@ -759,242 +1154,159 @@ export default function TicketDetailPage() {
                     if (distance <= e.target.offsetHeight + 120) scrollToBottom()
                   }}
                 >
-                  <div className="p-6">
-                    <div className="flex flex-col" style={{ rowGap: '31.2px' }}>
-                {/* Initial Ticket Info — first message in chat = "Info about issue" */}
-                <div className="flex gap-3 items-start">
-                  <ProfileAvatar
-                    id={firstIssueMessage.senderId}
-                    name={firstIssueMessage.senderName ?? "U"}
-                    avatarUrl={firstIssueMessage.senderAvatarUrl ?? null}
-                    size="sm"
-                    radius="9.625px"
-                  />
-                  <div className="flex-1 space-y-4">
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-sm" style={{ color: '#2E2D31', fontWeight: 500 }}>{firstIssueMessage.senderName}</span>
-                        <span
-                          className="text-xs"
-                          style={{
-                            color: 'rgba(0,0,0,0.5)',
-                            fontFamily: 'var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-                            fontVariantNumeric: 'tabular-nums',
-                          }}
-                        >
-                          {firstIssueMessage.timestamp
-                            ? new Date(firstIssueMessage.timestamp).toLocaleString("en-GB", {
-                                day: "2-digit",
-                                month: "2-digit",
-                                year: "numeric",
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })
-                            : "—"}
-                        </span>
-                      </div>
-                      <div>
-                        <h3 className="text-sm font-medium mb-2" style={{ color: '#2E2D31' }}>Info about issue</h3>
-                        <div className="space-y-3" style={{ color: '#2E2D31' }}>
-                          {firstIssueMessage.content ? (
-                            <MarkdownContent content={firstIssueMessage.content} className="text-sm" />
-                          ) : (
-                            <p className="text-sm">No description provided.</p>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Other topics — from ticket keywords */}
-                    {ticketDetails?.keywords && ticketDetails.keywords.length > 0 && (
-                      <div>
-                        <h4 className="font-medium text-foreground mb-2">Other topics</h4>
-                        <div className="flex gap-2 flex-wrap">
-                          {ticketDetails.keywords.map((k) => (
-                            <Badge key={k.value} variant="secondary" className="bg-muted text-muted-foreground">
-                              {k.value}
-                            </Badge>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Type of help — from ticket help categories */}
-                    {ticketDetails?.help_categories && ticketDetails.help_categories.length > 0 && (
-                      <div>
-                        <h4 className="font-medium text-foreground mb-2">Type of help</h4>
-                        <div className="flex gap-2 flex-wrap">
-                          {ticketDetails.help_categories.map((c) => (
-                            <Badge key={`${c.value}-${c.type}`} variant="secondary" className="bg-muted text-muted-foreground capitalize">
-                              {c.type !== "default" ? c.type : c.value}
-                            </Badge>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    <div>
-                      <h4 className="text-[13px] font-semibold text-foreground mb-3">Rates</h4>
-                      <div className="grid grid-cols-3 gap-4">
-                        <div className="bg-card border border-border rounded-lg p-3">
-                          <p className="text-sm text-muted-foreground mb-1">Start price</p>
-                          <p className="text-sm font-medium text-foreground tabular-nums">USD {startPrice}</p>
-                        </div>
-                        <div className="bg-card border border-border rounded-lg p-3">
-                          <p className="text-sm text-muted-foreground mb-1">First 60 min</p>
-                          <p className="text-sm font-medium text-foreground tabular-nums">USD {first60Price}/min</p>
-                        </div>
-                        <div className="bg-card border border-border rounded-lg p-3">
-                          <p className="text-sm text-muted-foreground mb-1">After 60 min</p>
-                          <p className="text-sm font-medium text-foreground tabular-nums">USD {after60Price}/min</p>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Action Buttons */}
-                    {!isClaimed && (
-                      <div className="flex gap-3">
-                        <Button onClick={() => void handleClaimTicket()} variant="lavender" className="cursor-pointer">
-                          Claim ticket
-                        </Button>
-                        <Button
-                          onClick={handleRephraseWithAI}
-                          variant="outline"
-                          className="border-brand-primary text-brand-primary hover:bg-brand-primary/10 bg-transparent cursor-pointer"
-                        >
-                          <Sparkles className="w-4 h-4" />
-                          Rephrase with AI
-                        </Button>
-                      </div>
-                    )}
-
-                    {isClaimed && !isTicketEnded && (
-                      <div className="flex gap-3">
-                        <Button
-                          onClick={handleRephraseWithAI}
-                          variant="outline"
-                          className="border-brand-primary text-brand-primary hover:bg-brand-primary/10 bg-transparent cursor-pointer"
-                        >
-                          <Sparkles className="w-4 h-4" />
-                          Rephrase with AI
-                        </Button>
-                        {!isFixedAnswer && (
-                          <Button variant="outline" size="sm" onClick={() => setIsEndTicketDrawerOpen(true)} className="cursor-pointer">
-                            End ticket
-                          </Button>
-                        )}
-                      </div>
-                    )}
+                  {/* Short threads sit at the bottom, next to the composer. */}
+                  <div className="min-h-full flex flex-col justify-end">
+                    <div className="flex flex-col px-6 py-10 md:px-12">
+                <ChatDayDivider label={topDayLabel} className="mb-4" />
+                {/* Ticket actions sit under the welcome intro's Rates; without a
+                    stored welcome row they go here so claiming still works. */}
+                {!hasWelcomeRow && (
+                  <div className="flex gap-3 items-start">
+                    <ChatAvatarSlot kind="spacer" />
+                    <div className="min-w-0 flex-1 space-y-4">{ticketActions}</div>
                   </div>
-                </div>
+                )}
 
-                {/* Chat Messages */}
-                <div className="flex flex-col" style={{ rowGap: '16px' }}>
-                  {messages.map((msg) => (
-                    <div key={msg.id} className="flex gap-3 items-start">
-                      {msg.sender === "system" && (msg.type === "claimed" || msg.type === "ended") ? (
-                        <div className="flex items-start gap-3 w-full">
-                          <ProfileAvatar
-                            id={msg.senderId}
-                            name={msg.senderName ?? msg.avatar ?? "H"}
-                            avatarUrl={msg.senderAvatarUrl ?? null}
-                            size="sm"
-                            radius="9.625px"
-                          />
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2 mb-1">
-                              <span className="text-sm" style={{ color: '#2E2D31', fontWeight: 500 }}>{msg.senderName}</span>
-                              <span
-                                className="text-xs"
-                                style={{
-                                  color: 'rgba(0,0,0,0.5)',
-                                  fontFamily: 'var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-                                  fontVariantNumeric: 'tabular-nums',
-                                }}
-                              >
-                                {msg.timestamp}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2 text-sm" style={{ color: '#2E2D31' }}>
-                              <Check className="w-4 h-4 text-brand-primary shrink-0" />
-                              <MarkdownContent content={msg.content} className="text-sm" />
-                            </div>
-                          </div>
-                        </div>
-                      ) : (
-                        <>
-                          {msg.sender !== "system" && (
-                            <ProfileAvatar
-                              id={msg.senderId}
-                              name={msg.senderName ?? msg.avatar ?? "U"}
-                              avatarUrl={msg.senderAvatarUrl ?? null}
-                              size="sm"
-                              radius="9.625px"
-                            />
-                          )}
-                          <div className="flex-1">
-                            {msg.sender !== "system" && (
-                              <div className="flex items-center gap-2 mb-1">
-                                <span className="text-sm" style={{ color: '#2E2D31', fontWeight: 500 }}>{msg.senderName}</span>
-                                {msg.apiBadge && (
-                                  <Badge variant="secondary" className="text-[11px] font-normal px-1.5 py-0">
-                                    {msg.apiBadge}
-                                  </Badge>
-                                )}
-                                <span
-                                  className="text-xs"
-                                  style={{
-                                    color: 'rgba(0,0,0,0.5)',
-                                    fontFamily: 'var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-                                    fontVariantNumeric: 'tabular-nums',
-                                  }}
-                                >
-                                  {msg.timestamp}
-                                </span>
-                              </div>
-                            )}
-                            <div
-                              className={
-                                msg.sender === "system"
-                                  ? msg.metadataKind === "time_entry_declined" ||
-                                    msg.metadataKind === "completion_declined" ||
-                                    (msg.metadataKind === "time_entries_confirmed" && msg.hasDeclines)
-                                    ? "bg-amber-50 border border-amber-200 text-amber-900 py-2 px-4 rounded-lg text-sm text-left ml-11"
-                                    : "bg-muted text-muted-foreground py-2 px-4 rounded-lg text-sm text-left ml-11"
-                                  : "text-sm"
+                {/* Chat Messages: day dividers above each new day, follow-ups grouped under their sender */}
+                  {rows.map((row, index) => {
+                    const msg = row.item
+                    // The top divider already shows the intro's day.
+                    const dayLabel = row.showDayDivider && (index > 0 || row.showDayDivider !== topDayLabel) ? row.showDayDivider : null
+                    const isBanner = msg.sender === "system" && (msg.type === "claimed" || msg.type === "ended")
+                    // Only the amber declined variant keeps its box; every other
+                    // system message is assumed to be the default grey kind and
+                    // renders as a plain note (same assumption as TicketChat).
+                    const isDeclined =
+                      msg.metadataKind === "time_entry_declined" ||
+                      msg.metadataKind === "completion_declined" ||
+                      (msg.metadataKind === "time_entries_confirmed" && msg.hasDeclines)
+                    const isGuestSender = !!creatorGuest && msg.sender === "user" && isGuestCreator(msg.senderId)
+                    return (
+                      <Fragment key={msg.id}>
+                        {dayLabel && <ChatDayDivider label={dayLabel} className="mt-4" />}
+                        <div className={cn(row.groupStart ? "mt-4" : "mt-1", isNewMessage(msg.id) && "animate-enter")}>
+                          {msg.sender === "system" && msg.metadataKind === "welcome" ? (
+                            <CustomerChatIntro
+                              projectId={projectId}
+                              projectName={project?.name || "Support"}
+                              projectLogo={brandingData?.logo_url || null}
+                              primaryColor={brandingData?.primary_color}
+                              welcomeText={
+                                <>
+                                  {HELPER_WELCOME_PREFIX}
+                                  {/* Same weight as the sender name beside an avatar (ChatMessageMeta). */}
+                                  <span className="font-semibold">{welcomeUserName}</span>
+                                  {HELPER_WELCOME_SUFFIX}
+                                </>
                               }
-                              style={msg.sender !== "system" ? { color: '#2E2D31' } : undefined}
-                            >
-                              <MarkdownContent content={msg.content} />
-                              {msg.metadataKind === "time_logged" &&
-                                msg.timeEntryId &&
-                                (() => {
-                                  const entry = timeEntriesById.get(msg.timeEntryId)
-                                  if (!entry?.reviewStatus) return null
-                                  return (
-                                    <div className="mt-2">
-                                      <TimeEntryReviewStatusBadge status={entry.reviewStatus} auto={entry.autoAccepted} />
-                                    </div>
-                                  )
-                                })()}
+                              timestamp={welcomeIntro?.timestamp ?? messageTime(msg) ?? ""}
+                              rates={welcomeIntro?.rates ?? null}
+                              isFree={welcomeIntro?.isFree ?? false}
+                              // Sign-in state is for the customer before a ticket exists.
+                              isAuthenticated
+                              ticketCreated
+                              onSignIn={() => {}}
+                              footer={ticketActions}
+                            />
+                          ) : isBanner ? (
+                            <div data-slot="chat-banner-row" className="flex items-start gap-3">
+                              <ChatAvatarSlot
+                                kind="avatar"
+                                id={msg.senderId}
+                                name={msg.senderName ?? msg.avatar ?? "H"}
+                                avatarUrl={msg.senderAvatarUrl}
+                              />
+                              <div className="min-w-0 flex-1">
+                                <ChatMessageMeta name={msg.senderName || "Helper"} time={messageTime(msg)} className="mb-1" />
+                                <div className="flex items-center gap-2 text-sm text-foreground">
+                                  <Icon name="fi-rr-check" className="text-brand-primary shrink-0" />
+                                  <MarkdownContent content={msg.content} className="text-sm" />
+                                </div>
+                              </div>
                             </div>
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  ))}
+                          ) : msg.sender === "system" ? (
+                            isDeclined ? (
+                              <div data-slot="chat-status-row" className="flex items-start gap-3">
+                                <ChatAvatarSlot kind="spacer" />
+                                <div className="min-w-0 flex-1 bg-amber-50 border border-amber-200 text-amber-900 py-2 px-4 rounded-lg text-sm text-left">
+                                  {msg.metadataKind === "time_entries_confirmed" ? (
+                                    <TimeReviewSystemMessage content={msg.content} metadata={msg.metadata} />
+                                  ) : (
+                                    <MarkdownContent content={msg.content} />
+                                  )}
+                                </div>
+                              </div>
+                            ) : msg.metadataKind === "time_entries_confirmed" ? (
+                              <SystemNote>
+                                <TimeReviewSystemMessage content={msg.content} metadata={msg.metadata} />
+                              </SystemNote>
+                            ) : (
+                              // The End ticket action sits under the note that
+                              // explains it: the latest `guest_abandoned`.
+                              <SystemNote markdown={msg.content}>
+                                {msg.id === guestAbandonedMessageId && (
+                                  <GuestAbandonedAction
+                                    onEndTicket={() => void handleEndAbandonedGuestTicket()}
+                                    pending={isEndingAbandoned}
+                                  />
+                                )}
+                              </SystemNote>
+                            )
+                          ) : (
+                            <div
+                              data-slot="chat-message-row"
+                              data-group-start={row.groupStart ? "" : undefined}
+                              className="flex items-start gap-3"
+                            >
+                              {row.groupStart ? (
+                                <ChatAvatarSlot
+                                  kind="avatar"
+                                  id={msg.senderId}
+                                  name={msg.senderName ?? msg.avatar ?? "U"}
+                                  avatarUrl={msg.senderAvatarUrl}
+                                  guest={msg.sender === "user" && isGuestCreator(msg.senderId)}
+                                />
+                              ) : (
+                                <ChatAvatarSlot kind="spacer" />
+                              )}
+                              <div className="min-w-0 flex-1">
+                                {row.groupStart && (
+                                  <ChatMessageMeta
+                                    name={isGuestSender ? creatorGuest.label : (msg.senderName ?? "Unknown")}
+                                    guest={isGuestSender}
+                                    guestFull={isGuestSender ? creatorGuest.full : undefined}
+                                    time={messageTime(msg)}
+                                    className="mb-1"
+                                  >
+                                    {msg.apiBadge && <Badge variant="type">{msg.apiBadge}</Badge>}
+                                  </ChatMessageMeta>
+                                )}
+                                <div className="text-sm text-foreground">
+                                  <MarkdownContent content={msg.content} />
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </Fragment>
+                    )
+                  })}
                   {isTicketEnded && (
-                    <div className="flex gap-3 pt-2 items-start">
-                      <ProfileAvatar
+                    <div data-slot="chat-banner-row" className="mt-4 flex gap-3 items-start">
+                      <ChatAvatarSlot
+                        kind="avatar"
                         id={claimer?.id}
                         name={claimer?.name ?? "H"}
                         avatarUrl={claimer?.avatar_url ?? null}
-                        size="sm"
-                        radius="9.625px"
                       />
-                      <div className="flex-1">
+                      <div className="min-w-0 flex-1">
+                        <ChatMessageMeta
+                          name={claimer?.name || "Helper"}
+                          time={endedAt ? formatChatTime(endedAt) : null}
+                          className="mb-1"
+                        />
                         <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                          <Check className="w-4 h-4 text-brand-primary shrink-0" />
+                          <Icon name="fi-rr-check" className="text-brand-primary shrink-0" />
                           <span>Ticket ended</span>
                         </div>
                         <div className="mt-2">
@@ -1003,13 +1315,14 @@ export default function TicketDetailPage() {
                               onClick={handleSeeDetails}
                               variant="outline"
                               size="sm"
-                              className="border-brand-primary text-brand-primary hover:bg-brand-primary/10 bg-transparent"
+                              className="border-brand-primary text-brand-primary hover:bg-brand-primary/10 bg-transparent font-book!"
                             >
                               See details
                             </Button>
                           ) : (
                             <div className="rounded-lg border border-border bg-muted/40 p-4 max-w-xs">
-                              <div className="space-y-1.5 text-[13px]">
+                              <p className="mb-1.5 text-ui font-medium text-foreground">Summary</p>
+                              <div className="space-y-1.5 pl-2.5 text-ui">
                                 <div className="flex items-center justify-between gap-6">
                                   <span className="text-muted-foreground">Outcome</span>
                                   <span className="font-medium text-foreground">
@@ -1053,40 +1366,42 @@ export default function TicketDetailPage() {
                               </div>
 
                               {paymentFailed && paymentFailureReason && (
-                                <p className="mt-2 text-[12px] leading-snug text-destructive">
+                                <p className="mt-2 text-xs leading-snug text-destructive">
                                   {paymentFailureReason}
                                 </p>
                               )}
                               {paymentFailed && (
-                                <p className="mt-1 text-[12px] leading-snug text-muted-foreground">
+                                <p className="mt-1 text-xs leading-snug text-muted-foreground">
                                   The user has been notified and can update their card from the ticket chat; the charge retries automatically once they do.
                                 </p>
                               )}
-                              {paymentFailed && (
+                              {captureNeedsRetry && !paymentFailed && (
+                                <p className="mt-1 text-xs leading-snug text-muted-foreground">
+                                  {captureTicket.error?.message ?? "The payment hasn't been captured yet."}
+                                </p>
+                              )}
+                              {(paymentFailed || captureNeedsRetry) && (
                                 <Button
                                   onClick={() =>
                                     captureTicket.mutate(
                                       { ticketId },
                                       {
-                                        onError: (error) =>
-                                          toast.error(`Payment failed: ${error.message}`, {
-                                            description: "The user has been asked to update their card.",
-                                          }),
+                                        onError: (error) => notifyCaptureError(error, "The user has been asked to update their card."),
                                       },
                                     )
                                   }
                                   disabled={captureTicket.isPending}
                                   variant="outline"
                                   size="sm"
-                                  className="mt-3 border-brand-primary text-brand-primary hover:bg-brand-primary/10 bg-transparent"
+                                  className="mt-3 border-brand-primary text-brand-primary hover:bg-brand-primary/10 bg-transparent font-book!"
                                 >
                                   {captureTicket.isPending ? "Retrying…" : "Retry payment"}
                                 </Button>
                               )}
 
-                              <div className="mt-3">
+                              <div className="mt-3.5">
                                 <NextLink href="/tickets">
-                                  <Button variant="default" size="sm">
+                                  <Button variant="default" size="sm" className="font-book!">
                                     Back to tickets
                                   </Button>
                                 </NextLink>
@@ -1101,16 +1416,20 @@ export default function TicketDetailPage() {
                     </div>
                   </div>
                 </div>
-              </div>
-            </div>
             </div>
 
-            {timeReviewRequested && (
+            {timeReviewRequested ? (
               <TimeEntryAwaitingApprovalBanner
                 pendingCount={pendingReviewCount}
                 customerName={(ticketDetails?.user as { name?: string } | undefined)?.name ?? null}
                 autoAcceptHint={describeAutoAcceptDeadline(timeReviewRequestedAt)}
               />
+            ) : (
+              timeReviewRejected && (
+                <TimeEntryRejectedBanner
+                  customerName={(ticketDetails?.user as { name?: string } | undefined)?.name ?? null}
+                />
+              )
             )}
 
             {ticket && !isTicketEnded && (
@@ -1161,7 +1480,7 @@ export default function TicketDetailPage() {
               </div>
             )}
 
-            {endRequested && !isFixedAnswer && (
+            {endRequested && canManageTicket && !isFixedAnswer && (
               <EndSessionRequestedHelperBanner
                 requesterName={(ticketDetails?.user as { name?: string } | undefined)?.name ?? null}
                 requestedAt={endRequestedAt}
@@ -1181,36 +1500,33 @@ export default function TicketDetailPage() {
               />
             )}
 
+            {/* The composer has no side margin of its own: the page supplies the gutter. */}
+            <div className="px-4 md:px-12">
             <TicketChatInput
               value={message}
               onChange={setMessage}
               onSend={handleSendMessage}
-              sendDisabled={!message.trim()}
-              placeholder="Message #askanything"
-              onImageClick={attachmentStoragePrefix ? () => setIsImageUploadOpen(true) : undefined}
-              onImageFiles={attachmentStoragePrefix ? uploadFiles : undefined}
+              sendDisabled={!message.trim() || !canChat}
+              sending={isSending}
+              disabled={isTicketEnded}
+              placeholder={composerPlaceholder(project ?? { name: "Support" })}
+              onImageClick={attachmentStoragePrefix && canChat ? () => setIsImageUploadOpen(true) : undefined}
+              onImageFiles={attachmentStoragePrefix && canChat ? uploadFiles : undefined}
               imagesUploading={imagesUploading}
               toolbarEndContent={
-                // Nothing until the ticket has loaded, so a stale "End session"
-                // can't flash for a ticket that is still available.
-                !ticket ? undefined : !isClaimed && ticket.status === "available" ? (
-                  <Button onClick={() => void handleClaimTicket()} variant="lavender" className="cursor-pointer">
-                    Claim ticket
-                  </Button>
-                ) : isClaimed && !isTicketEnded && !isFixedAnswer ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setIsEndTicketDrawerOpen(true)}
-                    className="cursor-pointer text-foreground font-semibold text-[14px] hover:bg-transparent"
-                  >
-                    End session
-                  </Button>
+                canClaim ? (
+                  <ClaimTicketButton
+                    isGuest={isGuestTicket}
+                    pending={claimTicket.isPending}
+                    onClaim={() => void handleClaimTicket()}
+                    showExplanation={false}
+                  />
                 ) : undefined
               }
             />
+            </div>
 
-            {attachmentStoragePrefix && (
+            {attachmentStoragePrefix && canChat && (
               <AttachImageModal
                 open={isImageUploadOpen}
                 onOpenChange={setIsImageUploadOpen}
@@ -1223,19 +1539,31 @@ export default function TicketDetailPage() {
       </div>
 
       {/* Right Sidebar — sibling of the header column so it spans the full height, like the left sidebar */}
+      {mobilePanelOpen && (
+        <div className="fixed inset-0 z-40 bg-black/30 lg:hidden" aria-hidden onClick={() => setMobilePanelOpen(false)} />
+      )}
       <div
         suppressHydrationWarning
-        className={`${isCollapsed ? "w-16" : "w-80"} bg-white border-l border-border relative z-20 flex flex-col transition-all duration-300 overflow-hidden`}
+        className={cn(
+          "bg-background border-l border-border flex flex-col overflow-hidden transition-[width] duration-slow ease-in-out",
+          // Below lg the panel is an off-canvas sheet toggled from the header.
+          "max-lg:fixed max-lg:inset-y-0 max-lg:right-0 max-lg:z-50 max-lg:w-80 max-lg:max-w-[85vw] max-lg:shadow-modal",
+          !mobilePanelOpen && "max-lg:hidden",
+          "lg:relative lg:z-20",
+          // Collapsed from the header toggle: the panel closes completely on
+          // desktop (there is no in-panel toggle row to keep a rail for).
+          isCollapsed ? "lg:w-0 lg:border-l-0" : "lg:w-80",
+        )}
       >
-        <RightSidebarCollapseToggle isCollapsed={isCollapsed} onToggle={setCollapsed} />
-
-        {!isCollapsed && (
-        <div className="flex-1 overflow-y-auto px-3 pb-6">
+        <div
+          suppressHydrationWarning
+          className={cn("w-80 max-w-full flex-1 overflow-y-auto px-4 pt-4 pb-6", isCollapsed && "lg:hidden")}
+        >
           {/* People in Chat */}
           <div>
             <SidebarSectionHeading>People in this chat</SidebarSectionHeading>
             {participantsLoading ? (
-              <div className="text-center text-muted-foreground text-[14px] py-4">Loading...</div>
+              <ListSkeleton rows={2} badge={false} className="divide-y-0 [&>div]:px-0" />
             ) : allParticipants.length > 0 ? (
               <div className="space-y-2 mb-3">
                 {allParticipants.map((participant) => {
@@ -1243,24 +1571,30 @@ export default function TicketDetailPage() {
                   return (
                     <div key={participant.id} className="flex items-center gap-2">
                       <ProfileAvatar
-                        id={participant.user.id}
-                        name={participant.user.name}
-                        avatarUrl={participant.user.avatar_url ?? null}
+                        id={participant.user?.id ?? participant.participant_id}
+                        name={participant.user?.name ?? "Unknown"}
+                        avatarUrl={participant.user?.avatar_url ?? null}
+                        guest={isGuestCreator(participant.participant_id)}
                         size="md"
                       />
-                      <span className="text-[13px] text-muted-foreground">
-                        {isCurrentUser ? "You" : participant.user.name}
-                      </span>
+                      {creatorGuest && !isCurrentUser && isGuestCreator(participant.participant_id) ? (
+                        <GuestName label={creatorGuest.label} full={creatorGuest.full} className="text-ui" />
+                      ) : (
+                        <span className="text-ui text-muted-foreground">
+                          {isCurrentUser ? "You" : participant.user?.name ?? "Unknown"}
+                        </span>
+                      )}
                     </div>
                   )
                 })}
               </div>
-            ) : (
-              <div className="text-center text-muted-foreground text-[13px] py-4">-</div>
+            ) : null}
+            {!participantsLoading && !helperJoined && (
+              <SidebarEmptyText className="mb-2">No helper has joined yet.</SidebarEmptyText>
             )}
             {!isTicketEnded && (
               <Button variant="ghost" className="w-full justify-start text-brand-primary hover:bg-brand-primary/10" title={ILLUSTRATIVE_BUTTON_TOOLTIP}>
-                <Plus className="w-4 h-4" />
+                <Icon name="fi-rr-plus" />
                 Invite other helper
               </Button>
             )}
@@ -1281,7 +1615,7 @@ export default function TicketDetailPage() {
                 ))}
               </div>
             ) : (
-              <p className="text-[13px] text-muted-foreground">—</p>
+              <SidebarEmptyText>No other topics yet.</SidebarEmptyText>
             )}
           </div>
 
@@ -1306,10 +1640,15 @@ export default function TicketDetailPage() {
                           radius="8.25px"
                           className="w-6 h-6"
                         />
-                        <span className="text-[13px] text-muted-foreground capitalize">{entry.type}</span>
+                        <span className="text-ui text-muted-foreground capitalize">{entry.type}</span>
                       </div>
                       <div className="flex items-center gap-1">
-                        <span className="text-[13px] text-muted-foreground tabular-nums">
+                        <span
+                          className={cn(
+                            "text-ui text-muted-foreground tabular-nums",
+                            entry.reviewStatus === "declined" && "line-through",
+                          )}
+                        >
                           {String(entry.hours).padStart(2, "0")}:{String(entry.minutes).padStart(2, "0")} h
                         </span>
                         {canDeleteTimeEntry(entry) && (
@@ -1320,43 +1659,42 @@ export default function TicketDetailPage() {
                             title="Delete logged time"
                             className="p-1 rounded text-muted-foreground hover:text-red-600 hover:bg-muted"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Icon name="fi-rr-trash" size={3.5} />
                           </button>
                         )}
                       </div>
                     </div>
                     {entry.note && <p className="text-xs text-muted-foreground mt-1 ml-8">{entry.note}</p>}
-                    {entry.reviewStatus && (
-                      <div className="mt-1 ml-8">
-                        <TimeEntryReviewStatusBadge status={entry.reviewStatus} auto={entry.autoAccepted} />
-                      </div>
-                    )}
-                    {entry.reviewStatus === "declined" && entry.declineReason && (
-                      <p className="text-xs text-muted-foreground mt-1 ml-8 italic">Reason: {entry.declineReason}</p>
+                    {entry.reviewStatus === "declined" && (
+                      <p className="text-xs text-muted-foreground mt-1 ml-8 italic">
+                        Declined{entry.declineReason ? `: ${entry.declineReason}` : ""}
+                      </p>
                     )}
                   </div>
                 ))}
                 <div className="flex items-center justify-between py-2 font-medium">
-                  <span className="text-[13px] text-foreground">Total</span>
-                  <span className="text-[13px] text-foreground tabular-nums">{getTotalLoggedTime().formatted}</span>
+                  <span className="text-ui text-foreground">Total</span>
+                  <span className="text-ui text-foreground tabular-nums">{getTotalLoggedTime().formatted}</span>
                 </div>
+                <TimeEntriesReviewStatus entries={timeEntries} />
                 {pendingReviewCount > 0 && (
                   <p className="text-xs text-muted-foreground">
-                    {pendingReviewCount === 1 ? "1 entry is" : `${pendingReviewCount} entries are`} not yet confirmed by the
-                    user.{" "}
                     {timeReviewRequested
-                      ? `You sent the summary; the session can end once they confirm it (automatically after ${TIME_ENTRY_AUTO_ACCEPT_HOURS} hours).`
-                      : "When you're done, send the summary from End ticket so they can confirm it in one go."}
+                      ? `You sent the summary; the session can end once the user confirms it (automatically after ${TIME_ENTRY_AUTO_ACCEPT_HOURS} hours).`
+                      : "When you're done, send the summary from End ticket so the user can confirm it in one go."}
                   </p>
                 )}
               </div>
             )}
-            {!isTicketEnded && (
+            {paymentGate.error && (
+              <p className="text-xs text-destructive mb-2" role="alert">
+                Couldn&apos;t load the payment status ({paymentGate.error}). Time logging stays locked until it loads.
+              </p>
+            )}
+            {!isTicketEnded && canManageTicket && (
               <Button
                 variant="outline"
-                disabled={!paymentGate.isReady}
-                title={!paymentGate.isReady ? "Waiting for payment authorization" : undefined}
-                className="w-full border-brand-primary text-brand-primary hover:bg-brand-primary/10 bg-transparent disabled:cursor-not-allowed disabled:opacity-60"
+                className="w-full border-brand-primary text-brand-primary hover:bg-brand-primary/10 bg-transparent"
                 onClick={() => {
                   if (isAdminButNotHelper) {
                     setPendingAction("logTime")
@@ -1366,7 +1704,7 @@ export default function TicketDetailPage() {
                   }
                 }}
               >
-                {paymentGate.isReady ? "Log time" : "Log time (waiting for payment)"}
+                Log time
               </Button>
             )}
           </div>
@@ -1374,76 +1712,37 @@ export default function TicketDetailPage() {
           {/* Divider */}
           <SidebarDivider />
 
-          {/* Active Tickets — 3 latest claimed by this helper */}
-          <div>
-            <SidebarSectionHeading>Active tickets ({activeTicketsCount})</SidebarSectionHeading>
-            <div className={`-mx-3 ${activeTicketsSidebar.length > 1 ? "max-h-72 overflow-y-auto" : ""}`}>
-              {activeTicketsSidebar.length === 0 ? (
-                <p className="text-[13px] text-muted-foreground px-3">No active tickets</p>
-              ) : (
-                activeTicketsSidebar.map((item) => (
-                  <NextLink
-                    key={item.id}
-                    href={`/helper/tickets/${item.id}`}
-                    className={`block w-full border cursor-pointer transition-colors ${
-                      item.current
-                        ? "bg-brand-primary/10 border-border border-l-4 border-l-brand-primary"
-                        : "bg-white border-border hover:bg-muted"
-                    }`}
-                  >
-                    <div className="p-3">
-                      <div className="flex items-start gap-3">
-                        <ProfileAvatar
-                          id={item.creatorId}
-                          name={item.avatarInitial}
-                          avatarUrl={item.avatarUrl}
-                          size="md"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-1 mb-1">
-                            <h4 className="font-medium text-foreground text-[13px] truncate">{item.title}</h4>
-                            {item.hasNotification && (
-                              <div className="w-2 h-2 bg-[#f09191] rounded-full flex-shrink-0" />
-                            )}
-                          </div>
-                          <p className="text-xs text-muted-foreground mb-2 line-clamp-2">{item.subtitle}</p>
-                          <p className="text-xs text-muted-foreground tabular-nums">{item.date}</p>
-                        </div>
-                      </div>
-                    </div>
-                  </NextLink>
-                ))
-              )}
-            </div>
-          </div>
+          {/* Active Tickets — the helper's claimed tickets, or every active ticket in the project for an admin */}
+          <ActiveTicketsList
+            items={activeTicketsSidebar}
+            count={activeTicketsCount}
+            getHref={(item) => `/helper/tickets/${item.id}`}
+            avatar="person"
+          />
         </div>
-        )}
       </div>
 
-      {/* AI Rephrase Modal */}
-      <AIRephraseModal
-        isOpen={isRephraseModalOpen}
-        onClose={() => setIsRephraseModalOpen(false)}
-        originalText={originalTicketText}
-      />
+      {/* End Ticket / Log time drawers — only for the claimed helper or an admin */}
+      {canManageTicket && (
+        <>
+          <EndTicketDrawer
+            isOpen={isEndTicketDrawerOpen && !isTicketEnded}
+            onClose={() => setIsEndTicketDrawerOpen(false)}
+            onEndTicket={handleEndTicket}
+            userRequestedEnd={endRequested}
+            timeEntries={timeEntries}
+            timeReviewRequestedAt={timeReviewRequested ? timeReviewRequestedAt : null}
+            onRequestTimeReview={handleRequestTimeEntryReview}
+            requestTimeReviewPending={requestTimeEntryReview.isPending}
+          />
 
-      {/* End Ticket Drawer */}
-      <EndTicketDrawer
-        isOpen={isEndTicketDrawerOpen && !isTicketEnded}
-        onClose={() => setIsEndTicketDrawerOpen(false)}
-        onEndTicket={handleEndTicket}
-        userRequestedEnd={endRequested}
-        timeEntries={timeEntries}
-        timeReviewRequestedAt={timeReviewRequested ? timeReviewRequestedAt : null}
-        onRequestTimeReview={handleRequestTimeEntryReview}
-        requestTimeReviewPending={requestTimeEntryReview.isPending}
-      />
-
-      <LogTimeDrawer
-        isOpen={isLogTimeDrawerOpen}
-        onClose={() => setIsLogTimeDrawerOpen(false)}
-        onLogTime={handleLogTime}
-      />
+          <LogTimeDrawer
+            isOpen={isLogTimeDrawerOpen}
+            onClose={() => setIsLogTimeDrawerOpen(false)}
+            onLogTime={handleLogTime}
+          />
+        </>
+      )}
 
       <DeleteTimeEntryDialog
         open={!!deletingEntry}
@@ -1481,11 +1780,11 @@ export default function TicketDetailPage() {
               Cancel
             </Button>
             <Button
-              className="bg-brand-primary hover:bg-brand-primary/90 text-white"
+              className="bg-brand-primary hover:bg-brand-primary/90 text-brand-foreground"
               onClick={handleAddSelfAsHelper}
               disabled={addSelfAsHelper.isPending}
             >
-              <UserPlus className="w-4 h-4" />
+              <Icon name="fi-rr-user-add" />
               Add myself as helper
             </Button>
           </DialogFooter>

@@ -3,13 +3,10 @@
 import { useState, useEffect } from "react"
 import { Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { CategoryBadge } from "@/components/ui/ticket-badges"
 import { Card, CardContent } from "@/components/ui/card"
-import { Sidebar } from "@/components/layout/sidebar"
 import { Header } from "@/components/layout/header"
-import { useHelper, useUpdateHelper, useUpdateUserProfile } from "@/hooks/useHelpers"
-import { getAvatarColorHexForId } from "@/lib/constants"
+import { useHelper, useUpdateUserProfile } from "@/hooks/useHelpers"
 import { supabase } from "@/lib/supabase/client"
 import {
   useProjectKeywords,
@@ -24,6 +21,8 @@ import { FormField } from "@/components/ui/form-field"
 import { Checkbox } from "@/components/ui/checkbox"
 import { linkGitHubIdentity } from "@/lib/supabase/auth"
 import { useUnsavedChangesGuard } from "@/contexts/unsaved-changes-context"
+import { ListSkeleton } from "@/components/ui/skeleton"
+import { ProfileAvatarEditor } from "@/components/settings/profile-avatar-editor"
 
 const GithubIcon = ({ className }: { className?: string }) => (
   <svg
@@ -36,10 +35,15 @@ const GithubIcon = ({ className }: { className?: string }) => (
   </svg>
 )
 
+const CATEGORY_LABELS: Record<string, string> = {
+  core: "Core team",
+  extended: "Extended team",
+  community: "Community",
+}
+
 export default function HelperProfilePage() {
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
-  const [category, setCategory] = useState<"core" | "extended" | "community">("community")
   const [gitHubConnected, setGitHubConnected] = useState(false)
   const [gitHubUsername, setGitHubUsername] = useState<string | null>(null)
 
@@ -56,7 +60,6 @@ export default function HelperProfilePage() {
 
   const [selectedKeywords, setSelectedKeywords] = useState<number[]>([])
 
-  const updateHelper = useUpdateHelper()
   const updateUserProfile = useUpdateUserProfile()
 
   // Sync local form state when helper data loads
@@ -65,8 +68,12 @@ export default function HelperProfilePage() {
     setSyncedHelperData(helperData)
     setName(helperData.user?.name ?? "")
     setEmail(helperData.user?.email ?? "")
-    setCategory((helperData.category as "core" | "extended" | "community") ?? "community")
   }
+
+  // The payout category decides the helper's share of each ticket, so it is
+  // set by project admins (Helpers page) and only displayed here.
+  const category = (helperData?.category as string | null | undefined) ?? "community"
+  const categoryLabel = CATEGORY_LABELS[category.toLowerCase()] ?? category
 
   // GitHub connection status, display username, and auto-sync to users_public when empty
   useEffect(() => {
@@ -128,13 +135,11 @@ export default function HelperProfilePage() {
     !!syncedHelperData &&
     (name !== (syncedHelperData.user?.name ?? "") ||
       email !== (syncedHelperData.user?.email ?? ""))
-  const categoryDirty =
-    !!syncedHelperData && category !== (syncedHelperData.category ?? "community")
   const keywordsDirty =
     syncedKeywordIds !== undefined &&
     [...selectedKeywords].sort((a, b) => a - b).join(",") !==
       [...syncedKeywordIds].sort((a, b) => a - b).join(",")
-  const isDirty = contactDirty || categoryDirty || keywordsDirty
+  const isDirty = contactDirty || keywordsDirty
   useUnsavedChangesGuard(isDirty)
 
   const handleSaveProfile = async () => {
@@ -142,14 +147,6 @@ export default function HelperProfilePage() {
     await updateUserProfile.mutateAsync({
       userId: user.id,
       updates: { name: name || undefined, email: email || undefined },
-    })
-  }
-
-  const handleSaveCategory = async () => {
-    if (!helperId) return
-    await updateHelper.mutateAsync({
-      helperId,
-      updates: { category },
     })
   }
 
@@ -171,79 +168,76 @@ export default function HelperProfilePage() {
 
   if (!projectId) {
     return (
-      <div className="flex h-screen overflow-hidden">
-        <Sidebar />
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <Header title="My profile" subtitle="Helper profile for the selected project" />
-          <main className="flex-1 overflow-auto p-8">
+      <div className="flex-1 flex flex-col overflow-hidden">
+        <Header title="My profile" subtitle="Helper profile for the selected project" />
+        <main className="flex-1 overflow-auto px-14 pt-3.5 pb-10">
+          <div className="max-w-3xl divide-y divide-border-subtle">
             <p className="text-muted-foreground">Select a project to view and edit your helper profile.</p>
-          </main>
-        </div>
+          </div>
+        </main>
       </div>
     )
   }
 
   if (!currentHelperLoading && projectId && helperId === null) {
     return (
-      <div className="flex h-screen overflow-hidden">
-        <Sidebar />
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <Header title="My profile" subtitle="Helper profile for the selected project" />
-          <main className="flex-1 overflow-auto p-6">
+      <div className="flex-1 flex flex-col overflow-hidden">
+        <Header title="My profile" subtitle="Helper profile for the selected project" />
+        <main className="flex-1 overflow-auto px-14 pt-3.5 pb-10">
+          <div className="max-w-3xl divide-y divide-border-subtle">
             <p className="text-sm text-left pl-2 text-muted-foreground">You are not registered as a helper in this project.</p>
-          </main>
-        </div>
+          </div>
+        </main>
       </div>
     )
   }
 
   if (isLoading || !helperData) {
     return (
-      <div className="flex h-screen overflow-hidden">
-        <Sidebar />
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <Header title="My profile" subtitle="Helper profile" />
-          <main className="flex-1 overflow-auto p-8 flex items-center justify-center">
-            <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
-          </main>
-        </div>
+      <div className="flex-1 flex flex-col overflow-hidden">
+        <Header title="My profile" subtitle="Helper profile" />
+        <main className="flex-1 overflow-auto px-14 pt-3.5 pb-10">
+          <ListSkeleton rows={4} avatar={false} badge={false} className="max-w-3xl divide-y-0" />
+        </main>
       </div>
     )
   }
 
   const displayName = helperData.user?.name || "Unknown"
-  const displayAvatar = (displayName || "U")[0].toUpperCase()
+  const profileName = (
+    <div className="flex items-center gap-4">
+      <h1 className="text-base font-subtitle text-foreground">{displayName}</h1>
+      <CategoryBadge category={category} label={categoryLabel} />
+    </div>
+  )
 
   return (
-    <div className="flex h-screen overflow-hidden">
-      <Sidebar />
+    <div className="flex-1 flex flex-col overflow-hidden">
+      <Header title="My profile" subtitle="View and edit your helper details" />
 
-      <div className="flex-1 flex flex-col overflow-hidden">
-        <Header title="My profile" subtitle="View and edit your helper details" />
-
-        <main className="flex-1 overflow-auto p-8">
+      <main className="flex-1 overflow-auto px-14 pt-3.5 pb-10">
+        <div className="max-w-3xl">
           {/* Profile header */}
-          <div className="flex items-center gap-4 mb-8">
-            <div
-              className="w-12 h-12 rounded-[16.5px] flex items-center justify-center text-[21px] font-medium text-foreground shrink-0"
-              style={{ backgroundColor: getAvatarColorHexForId(helperData.user_id ?? helperData.helper_id) }}
-            >
-              {displayAvatar}
-            </div>
-            <div className="flex items-center gap-4">
-              <h1 className="text-base font-semibold text-foreground">{displayName}</h1>
-              <Badge variant="secondary" className="bg-brand-primary/10 text-brand-primary border-0 text-xs font-medium">
-                {category.toLowerCase() === "core" ? "Core team" : category}
-              </Badge>
-            </div>
+          <div className="mb-8">
+            {user.id ? (
+              <ProfileAvatarEditor
+                userId={user.id}
+                name={displayName}
+                avatarUrl={helperData.user?.avatar_url ?? user.avatarUrl ?? null}
+              >
+                {profileName}
+              </ProfileAvatarEditor>
+            ) : (
+              profileName
+            )}
           </div>
 
-          <div className="space-y-8">
+          <div className="space-y-4">
           {/* Editable contact information */}
-          <Card className="border-0 shadow-none rounded-lg py-0">
+          <Card className="border-0 py-0">
             <CardContent className="py-6 px-0">
             <div className="flex items-center gap-2 mb-4">
-              <h2 className="text-base font-semibold text-foreground">Contact information</h2>
+              <h2 className="text-base font-subtitle text-foreground">Contact information</h2>
             </div>
             <div className="space-y-4">
               <div className="flex gap-5">
@@ -301,39 +295,27 @@ export default function HelperProfilePage() {
             </CardContent>
           </Card>
 
-          {/* Editable category */}
-          <Card className="border-0 shadow-none rounded-lg py-0">
+          {/* Category — read-only: it sets the payout share, so only project admins change it */}
+          <Card className="border-0 py-0">
             <CardContent className="py-6 px-0">
             <div className="flex items-center gap-2 mb-4">
-              <h2 className="text-base font-semibold text-foreground">Helper category</h2>
+              <h2 className="text-base font-subtitle text-foreground">Helper category</h2>
             </div>
-            <div className="flex items-center gap-4 flex-wrap">
-              <Select value={category} onValueChange={(v) => setCategory(v as "core" | "extended" | "community")}>
-                <SelectTrigger className="w-[180px]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="core">Core team</SelectItem>
-                  <SelectItem value="extended">Extended team</SelectItem>
-                  <SelectItem value="community">Community</SelectItem>
-                </SelectContent>
-              </Select>
-              <Button
-                onClick={handleSaveCategory}
-                disabled={updateHelper.isPending}
-                variant="lavender"
-              >
-                {updateHelper.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Save category"}
-              </Button>
+            <div className="flex items-center gap-3 flex-wrap">
+              <CategoryBadge category={category} label={categoryLabel} />
+              <p className="text-sm text-muted-foreground">
+                Your category decides your share of each ticket and is set by the project&apos;s admins. Ask them if it
+                should change.
+              </p>
             </div>
             </CardContent>
           </Card>
 
           {/* Project keywords / topics */}
-          <Card className="border-0 shadow-none rounded-lg py-0">
+          <Card className="border-0 py-0">
             <CardContent className="py-6 px-0">
             <div className="flex items-center gap-2 mb-4">
-              <h2 className="text-base font-semibold text-foreground">Topics & keywords</h2>
+              <h2 className="text-base font-subtitle text-foreground">Topics & keywords</h2>
             </div>
             <p className="text-sm text-muted-foreground mb-4">
               Select the project topics you can help with. This helps route relevant tickets to you.
@@ -345,7 +327,7 @@ export default function HelperProfilePage() {
                 {projectKeywords.map((kw) => (
                   <label
                     key={kw.id}
-                    className="flex items-center gap-2 cursor-pointer rounded-md border border-[rgba(0,0,0,0.1)] px-3 py-2 hover:bg-muted/50 has-[:checked]:border-brand-primary has-[:checked]:bg-brand-primary/10"
+                    className="flex items-center gap-2 cursor-pointer rounded-md border border-border-control px-3 py-2 hover:bg-muted/50 has-[:checked]:border-brand-primary has-[:checked]:bg-brand-primary/10"
                   >
                     <Checkbox
                       checked={selectedKeywords.includes(kw.id)}
@@ -360,7 +342,7 @@ export default function HelperProfilePage() {
               onClick={handleSaveKeywords}
               disabled={setHelperKeywords.isPending || projectKeywords.length === 0}
               variant="lavender"
-              className="mt-[22px]"
+              className="mt-6"
             >
               {setHelperKeywords.isPending ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -371,8 +353,8 @@ export default function HelperProfilePage() {
             </CardContent>
           </Card>
           </div>
-        </main>
-      </div>
+        </div>
+      </main>
     </div>
   )
 }

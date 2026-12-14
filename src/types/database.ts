@@ -220,6 +220,23 @@ export type Database = {
                     completion_summary: string | null;
                     completion_reminded_at: string | null;
                     capture_lock_until: string | null;
+                    /** Opened by an anonymous (not signed-in) visitor; cleared when they sign in. Read-only for clients. */
+                    guest: boolean;
+                    /**
+                     * Rate snapshot taken when the ticket was opened (BEFORE INSERT trigger
+                     * `02_tickets_rate_snapshot`), in cents. Read-only for clients; null on
+                     * tickets the backfill could not fill.
+                     */
+                    rate_start_price: number | null;
+                    rate_first_60: number | null;
+                    rate_after_60: number | null;
+                    /** Lowercase ISO 4217, currently always "usd". */
+                    rate_currency: string | null;
+                    /** All three snapshot rates are zero (same rule as `isFreeSupport`). */
+                    rate_is_free: boolean | null;
+                    rates_snapshot_at: string | null;
+                    /** "creation" or "backfill_<source>". */
+                    rates_snapshot_source: string | null;
                 };
                 Insert: Partial<{
                     id: string;
@@ -404,6 +421,11 @@ export type Database = {
                     deleted_at: string | null;
                     updated_at: string;
                     metadata: Record<string, unknown> | null;
+                    /**
+                     * Server-generated message (welcome, disclaimer, auto reply, payment/time
+                     * notices). Set by the server only; never notifies.
+                     */
+                    is_automatic: boolean;
                 };
                 Insert: Partial<{
                     id: string;
@@ -433,19 +455,20 @@ export type Database = {
             users: {
                 Row: {
                     id: string;
-                    email: string;
+                    /** Null for anonymous guests. */
+                    email: string | null;
                     onboarding_completed: boolean;
                     onboarding_completed_at: string | null;
                 };
                 Insert: Partial<{
                     id: string;
-                    email: string;
+                    email: string | null;
                     onboarding_completed: boolean;
                     onboarding_completed_at: string | null;
                 }>;
                 Update: Partial<{
                     id: string;
-                    email: string;
+                    email: string | null;
                     onboarding_completed: boolean;
                     onboarding_completed_at: string | null;
                 }>;
@@ -519,6 +542,29 @@ export type Database = {
                     logo_url: string | null;
                 }>;
             };
+            projects_onboarding: {
+                Row: {
+                    project_id: string;
+                    created_at: string;
+                    updated_at: string;
+                    dismissed_steps: string[];
+                    landing_page_viewed_at: string | null;
+                };
+                Insert: Partial<{
+                    project_id: string;
+                    created_at: string;
+                    updated_at: string;
+                    dismissed_steps: string[];
+                    landing_page_viewed_at: string | null;
+                }>;
+                Update: Partial<{
+                    project_id: string;
+                    created_at: string;
+                    updated_at: string;
+                    dismissed_steps: string[];
+                    landing_page_viewed_at: string | null;
+                }>;
+            };
             projects_payment_settings: {
                 Row: {
                     project_id: string;
@@ -588,6 +634,23 @@ export type Database = {
                     claimed: boolean;
                     last_read_message_id: string | null;
                 }>;
+            };
+        };
+        Functions: {
+            /** Guest presence heartbeat: the caller's own open guest ticket, or all of them when called without an id. */
+            touch_guest_ticket: {
+                Args: { p_ticket_id?: string | null };
+                Returns: undefined;
+            };
+            /** The guest left the chat: marks the caller's own open guest ticket, or all of them when called without an id. */
+            leave_guest_ticket: {
+                Args: { p_ticket_id?: string };
+                Returns: undefined;
+            };
+            /** Ends a guest ticket whose guest has left and not come back. */
+            end_abandoned_guest_ticket: {
+                Args: { p_ticket_id: string };
+                Returns: undefined;
             };
         };
     };

@@ -1,18 +1,20 @@
 "use client"
 
-import { ChevronsLeft, ChevronRight } from "lucide-react"
+import { Logo } from "@/components/brand/logo"
+import { SidebarToggleIcon } from "@/components/ui/sidebar-toggle-icon"
 import { Button } from "@/components/ui/button"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { ProfileAvatar } from "@/components/ui/profile-avatar"
-import Link from "next/link"
 import { usePathname, useSearchParams } from "next/navigation"
 import { useState } from "react"
 import { useUser } from "@/contexts/user-context"
+import { SignInLink } from "@/components/auth/sign-in-link"
 
 interface PublicSupportSidebarProps {
   className?: string
   activeTab: string
   onTabChange: (tab: string) => void
+  /** Inside the mobile sheet the sidebar is always expanded and has no collapse toggle. */
+  forceExpanded?: boolean
 }
 
 interface NavigationItem {
@@ -29,7 +31,7 @@ const FlaticonIcon = ({ iconClass, className }: { iconClass: string; className?:
   )
 }
 
-export function PublicSupportSidebar({ className, activeTab, onTabChange }: PublicSupportSidebarProps) {
+export function PublicSupportSidebar({ className, activeTab, onTabChange, forceExpanded = false }: PublicSupportSidebarProps) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const { user } = useUser()
@@ -41,7 +43,7 @@ export function PublicSupportSidebar({ className, activeTab, onTabChange }: Publ
   // server `window` is undefined so we fall back to `false`; the root element
   // uses `suppressHydrationWarning` so the server/client class difference on
   // first paint doesn't warn.
-  const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
+  const [storedCollapsed, setIsCollapsed] = useState<boolean>(() => {
     if (typeof window === "undefined") return false
     try {
       return window.localStorage.getItem("public-support-sidebar:collapsed") === "true"
@@ -49,6 +51,16 @@ export function PublicSupportSidebar({ className, activeTab, onTabChange }: Publ
       return false
     }
   })
+  const isCollapsed = forceExpanded ? false : storedCollapsed
+
+  const setCollapsed = (collapsed: boolean) => {
+    setIsCollapsed(collapsed)
+    try {
+      window.localStorage.setItem("public-support-sidebar:collapsed", String(collapsed))
+    } catch {
+      // Ignore localStorage write errors.
+    }
+  }
 
   const navigationItems: NavigationItem[] = [
     { name: "Get support", icon: "fi-rr-comments" },
@@ -72,56 +84,40 @@ export function PublicSupportSidebar({ className, activeTab, onTabChange }: Publ
       // content height). Stretching as a flex item uses the row's actual
       // laid-out height instead, so the sidebar always fills the area below
       // the TopBar and the profile block stays pinned to the bottom.
-      className={`${isCollapsed ? "w-16" : "w-64"} bg-[#FAFAFA] border-r border-sidebar-border flex flex-col transition-all duration-300 self-stretch overflow-hidden shrink-0 ${className}`}
+      className={`${isCollapsed ? "w-16" : "w-64"} bg-sidebar border-r border-sidebar-border flex flex-col transition-[width] duration-slow ease-in-out self-stretch overflow-hidden shrink-0 ${className}`}
     >
-      <div className={`${isCollapsed ? "justify-center" : "px-4 justify-end"} pt-4 pb-3 flex items-center min-h-[40px] shrink-0`}>
-        {!isCollapsed ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-8 w-8 p-0 rounded-md text-muted-foreground hover:text-foreground hover:bg-bg-subtle focus-visible:ring-2 focus-visible:ring-brand-primary/30"
-            onClick={() => {
-              setIsCollapsed(true)
-              if (typeof window !== "undefined") {
-                try {
-                  window.localStorage.setItem("public-support-sidebar:collapsed", "true")
-                } catch {
-                  // Ignore localStorage write errors.
-                }
-              }
-            }}
+      {isCollapsed ? (
+        // Collapsed: the logo itself is the 'Expand sidebar' button, as in `Sidebar`.
+        <div className="mb-1.25 flex h-15 shrink-0 items-center justify-center px-4">
+          <button
+            type="button"
+            aria-label="Expand sidebar"
+            onClick={() => setCollapsed(false)}
+            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors duration-fast ease-out hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40"
           >
-            <ChevronsLeft className="w-5 h-5" />
-          </Button>
-        ) : (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-8 w-8 p-0 rounded-md text-muted-foreground hover:text-foreground hover:bg-bg-subtle focus-visible:ring-2 focus-visible:ring-brand-primary/30"
-            onClick={() => {
-              setIsCollapsed(false)
-              if (typeof window !== "undefined") {
-                try {
-                  window.localStorage.setItem("public-support-sidebar:collapsed", "false")
-                } catch {
-                  // Ignore localStorage write errors.
-                }
-              }
-            }}
-          >
-            <ChevronRight className="w-5 h-5" />
-          </Button>
-        )}
-      </div>
-
-      {!isCollapsed && !isAuthenticated && (
-        <div className="px-3 pb-3 shrink-0">
-          <div className="w-full px-3 py-2.5 bg-bg-subtle border border-sidebar-border rounded-lg">
-            <Button variant="outline" size="sm" className="w-full text-brand-primary" asChild>
-              <Link href={`/auth/signin?redirect=${encodeURIComponent(redirectTarget)}`}>
-                Sign in
-              </Link>
-            </Button>
+            <Logo />
+          </button>
+        </div>
+      ) : (
+        // Logo row with the collapse control, mirroring the shell `Sidebar`. The
+        // logo sits in the same 16px icon slot as the nav icons below. Inside the
+        // mobile sheet the logo stays but the collapse control is left out.
+        <div className="mb-1.25 flex h-15 shrink-0 flex-col px-4 pt-3.5">
+          <div className="flex h-8 shrink-0 items-center justify-between gap-1 pl-2.5">
+            <span data-slot="sidebar-logo" className="flex h-4 w-4 shrink-0 items-center justify-center">
+              <Logo />
+            </span>
+            {!forceExpanded && (
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label="Collapse sidebar"
+                className="h-8 w-8 shrink-0 p-0 rounded-md text-muted-foreground hover:text-foreground hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-brand-primary/40"
+                onClick={() => setCollapsed(true)}
+              >
+                <SidebarToggleIcon />
+              </Button>
+            )}
           </div>
         </div>
       )}
@@ -134,11 +130,11 @@ export function PublicSupportSidebar({ className, activeTab, onTabChange }: Publ
           content size on short viewports so the profile stays visible without
           scrolling. */}
       <nav className="flex-1 min-h-0 px-3 pb-3 overflow-hidden">
-        <div className="space-y-0.5">
+        <div className="space-y-1">
           {navigationItems.map((item) => {
             const isActive = activeTab === item.name
-            const activeClasses = "bg-brand-primary/[0.08] text-brand-primary"
-            const inactiveClasses = "text-[#55555E] hover:bg-bg-subtle hover:text-sidebar-foreground"
+            const activeClasses = "bg-brand-primary/[0.08] font-medium text-brand-primary"
+            const inactiveClasses = "font-book text-text-muted hover:bg-surface-hover hover:text-foreground"
 
             return (
               <button
@@ -146,11 +142,11 @@ export function PublicSupportSidebar({ className, activeTab, onTabChange }: Publ
                 type="button"
                 onClick={() => onTabChange(item.name)}
                 title={isCollapsed ? item.name : undefined}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 min-h-[40px] rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/30 ${
+                className={`w-full flex items-center gap-3 h-8 px-2.5 rounded-md text-ui transition-colors duration-fast ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40 ${
                   isActive ? activeClasses : inactiveClasses
                 } ${isCollapsed ? "justify-center" : ""}`}
               >
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center">
+                <span className="flex h-4 w-4 shrink-0 items-center justify-center text-base">
                   <FlaticonIcon iconClass={item.icon} />
                 </span>
                 {!isCollapsed && item.name}
@@ -171,9 +167,9 @@ export function PublicSupportSidebar({ className, activeTab, onTabChange }: Publ
             target="_blank"
             rel="noopener noreferrer"
             title={isCollapsed ? "Open my user portal" : undefined}
-            className={`w-full flex items-center gap-3 px-3 py-2.5 min-h-[40px] rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/30 text-[#55555E] hover:bg-bg-subtle hover:text-sidebar-foreground ${isCollapsed ? "justify-center" : ""}`}
+            className={`w-full flex items-center gap-3 h-8 px-2.5 rounded-md text-ui transition-colors duration-fast ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40 font-book text-text-muted hover:bg-surface-hover hover:text-foreground ${isCollapsed ? "justify-center" : ""}`}
           >
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center">
+            <span className="flex h-4 w-4 shrink-0 items-center justify-center text-base">
               <FlaticonIcon iconClass="fi-rr-user" />
             </span>
             {!isCollapsed && "Open my user portal"}
@@ -181,11 +177,24 @@ export function PublicSupportSidebar({ className, activeTab, onTabChange }: Publ
         </div>
       )}
 
+      {/* Sign in card for signed-out visitors — sits just above the profile
+          block's border-t divider, like the user portal link for signed-in
+          users. */}
+      {!isCollapsed && !isAuthenticated && (
+        <div className="px-3 pb-3 shrink-0">
+          <div className="w-full px-3 py-2.5 bg-bg-subtle border border-sidebar-border rounded-lg">
+            <Button variant="outline" size="sm" className="w-full text-brand-primary" asChild>
+              <SignInLink redirectTo={redirectTarget}>Sign in</SignInLink>
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* Bottom profile block — same structure as the main `Sidebar`. Shows
           the signed-in user from the user context, falling back to the
           Incognito guest identity for anonymous visitors. */}
       <div className="px-3 py-2.5 border-t border-sidebar-border shrink-0">
-        <div className={`flex items-start gap-4 px-2 py-1.5 rounded-md ${isCollapsed ? "justify-center" : ""}`}>
+        <div className={`flex items-center gap-3 px-2 py-1.5 rounded-md ${isCollapsed ? "justify-center" : ""}`}>
           {isAuthenticated ? (
             <ProfileAvatar
               id={user.id}
@@ -194,23 +203,10 @@ export function PublicSupportSidebar({ className, activeTab, onTabChange }: Publ
               size="sm"
             />
           ) : (
-            <Avatar className="w-7 h-7 rounded-[10px] shrink-0">
-              <AvatarFallback
-                className="bg-[#868c98] text-white text-sm rounded-[10px] font-medium"
-              >
-                {user.avatar}
-              </AvatarFallback>
-            </Avatar>
+            <ProfileAvatar guest size="sm" id={user.id} name={user.name} />
           )}
           {!isCollapsed && (
-            <div className="flex-1 min-w-0">
-              <div className="text-sm font-semibold text-sidebar-foreground truncate leading-tight">{user.name}</div>
-              {isAuthenticated && (
-                <div className="text-xs font-medium text-muted-foreground truncate">
-                  Role: {user.role.charAt(0).toUpperCase() + user.role.slice(1)}
-                </div>
-              )}
-            </div>
+            <div className="flex-1 min-w-0 text-sm font-medium text-sidebar-foreground truncate">{user.name}</div>
           )}
         </div>
       </div>

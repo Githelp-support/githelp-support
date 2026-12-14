@@ -2,7 +2,8 @@
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import { ChevronsRight, ChevronLeft } from "lucide-react"
+import { Icon } from "@/components/ui/icon"
+import { SidebarToggleIcon } from "@/components/ui/sidebar-toggle-icon"
 
 const STORAGE_KEY = "sidebar:right:collapsed"
 
@@ -40,9 +41,9 @@ export function useRightSidebarCollapsed() {
 
 /**
  * Toggle header row at the top of the collapsible right sidebar. Mirrors the
- * left sidebar's collapse affordance: the double arrow collapses and the
- * single arrow expands, with directions flipped for the right edge
- * (ChevronsRight collapses, ChevronLeft expands).
+ * left sidebar's collapse affordance: the same `SidebarToggleIcon` panel
+ * glyph in both the collapsed and expanded states, flipped horizontally
+ * (`mirrored`) so its rail sits on the right edge.
  */
 export function RightSidebarCollapseToggle({
   isCollapsed,
@@ -52,17 +53,65 @@ export function RightSidebarCollapseToggle({
   onToggle: (collapsed: boolean) => void
 }) {
   return (
-    <div className={`${isCollapsed ? "justify-center px-0" : "justify-start px-3"} pt-4 pb-3 flex items-center min-h-[40px] shrink-0`}>
+    // Below lg the panel is an off-canvas sheet; the desktop collapse toggle is hidden there.
+    <div className={`${isCollapsed ? "justify-center px-0" : "justify-start px-4"} pt-4 pb-3 flex items-center min-h-[40px] shrink-0 max-lg:hidden`}>
       <Button
         variant="ghost"
         size="sm"
-        // Expanded: pull the 32px button left by its 6px icon inset so the
-        // 20px glyph lines up with the sidebar content's px-3 edge.
-        className={`${isCollapsed ? "" : "-ml-1.5 "}h-8 w-8 p-0 rounded-md text-muted-foreground hover:text-foreground hover:bg-bg-subtle focus-visible:ring-2 focus-visible:ring-brand-primary/30`}
+        // Expanded: pull the 32px button left by 8px so the 16px icon box (8px
+        // inset) lines up with the sidebar content's px-4 edge.
+        aria-label={isCollapsed ? "Expand details panel" : "Collapse details panel"}
+        className={`${isCollapsed ? "" : "-ml-2 "}h-8 w-8 p-0 rounded-md text-muted-foreground hover:text-foreground hover:bg-bg-subtle focus-visible:ring-2 focus-visible:ring-brand-primary/30`}
         onClick={() => onToggle(!isCollapsed)}
       >
-        {isCollapsed ? <ChevronLeft className="w-5 h-5" /> : <ChevronsRight className="w-5 h-5" />}
+        <SidebarToggleIcon mirrored />
       </Button>
     </div>
+  )
+}
+
+/**
+ * The right panel's toggle for a page header's `actions`. From `lg` up it
+ * collapses / expands the panel (same state and glyph as the in-panel
+ * toggle); below `lg`, where the panel is an off-canvas sheet, it opens and
+ * closes the sheet.
+ */
+export function RightSidebarHeaderToggle({
+  isCollapsed,
+  onToggle,
+  mobileOpen,
+  onMobileToggle,
+}: {
+  isCollapsed: boolean
+  onToggle: (collapsed: boolean) => void
+  mobileOpen: boolean
+  onMobileToggle: () => void
+}) {
+  return (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        suppressHydrationWarning
+        className="max-lg:hidden text-text-muted"
+        aria-label={isCollapsed ? "Show ticket details" : "Hide ticket details"}
+        aria-expanded={!isCollapsed}
+        onClick={() => onToggle(!isCollapsed)}
+      >
+        <SidebarToggleIcon mirrored />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="lg:hidden text-text-muted"
+        aria-label="Ticket details"
+        aria-expanded={mobileOpen}
+        onClick={onMobileToggle}
+      >
+        <Icon name="fi-rr-sidebar-flip" />
+      </Button>
+    </>
   )
 }

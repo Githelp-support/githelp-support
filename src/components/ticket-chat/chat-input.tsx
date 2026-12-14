@@ -7,29 +7,21 @@ import { Textarea } from "@/components/ui/textarea"
 import { detectLanguage, isInsideOpenFence, looksLikeCode, wrapInFence } from "@/lib/code-blocks"
 import { cn } from "@/lib/utils"
 import { ILLUSTRATIVE_BUTTON_TOOLTIP } from "@/lib/constants"
-import {
-  AtSign,
-  Bold,
-  Code,
-  ImageIcon,
-  Italic,
-  Link,
-  List,
-  Loader2,
-  Mic,
-  Plus,
-  Send,
-  Smile,
-  SquareCode,
-  Strikethrough,
-  Video,
-} from "lucide-react"
+import { Loader2 } from "lucide-react"
+import { Icon } from "@/components/ui/icon"
 
 export interface TicketChatInputProps {
   value: string
   onChange: (value: string) => void
   onSend: () => void
   sendDisabled?: boolean
+  /** A send is in flight: the send button is disabled and Enter is ignored until it settles. */
+  sending?: boolean
+  /**
+   * The ticket is closed: the textarea, send and attachments are all off.
+   * `placeholder` is replaced by a short "closed" notice.
+   */
+  disabled?: boolean
   placeholder?: string
   /** Optional content to render at the end of the toolbar (e.g. "End session" button) */
   toolbarEndContent?: React.ReactNode
@@ -39,6 +31,16 @@ export interface TicketChatInputProps {
   onImageFiles?: (files: File[]) => void
   /** Shows an "Uploading image…" hint while attachments are in flight */
   imagesUploading?: boolean
+}
+
+/**
+ * Composer placeholder for a project's chat: "Ask #" + the project's slug, or
+ * its display name when it has no slug.
+ */
+export function composerPlaceholder(
+  project: { slug?: string | null; name?: string | null; display_name?: string | null } | null | undefined,
+): string {
+  return `Ask #${project?.slug || project?.display_name || project?.name || ""}`
 }
 
 /** Image files carried by a paste or drop. */
@@ -52,15 +54,22 @@ export function TicketChatInput({
   onChange,
   onSend,
   sendDisabled,
+  sending,
+  disabled,
   placeholder = "Message #askanything",
   toolbarEndContent,
-  onImageClick,
-  onImageFiles,
+  onImageClick: onImageClickProp,
+  onImageFiles: onImageFilesProp,
   imagesUploading,
 }: TicketChatInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const [dragActive, setDragActive] = useState(false)
   const pendingSelectionRef = useRef<{ start: number; end: number } | null>(null)
+  // One rule for the button and the Enter key, so the two can't disagree.
+  const cannotSend = !!sendDisabled || !!sending || !!disabled
+  // A closed ticket takes no attachments either (paste/drop included).
+  const onImageClick = disabled ? undefined : onImageClickProp
+  const onImageFiles = disabled ? undefined : onImageFilesProp
 
   /** Replace [start, end) of the current value and place the caret afterwards. */
   const replaceRange = useCallback(
@@ -188,8 +197,9 @@ export function TicketChatInput({
         // once the block is closed (or with Enter outside it).
         if (inFence) return
         e.preventDefault()
-        // Same rule as the send button, so the two can't disagree.
-        if (!sendDisabled) onSend()
+        // Same rule as the send button, so the two can't disagree; a pending
+        // send swallows the key so a double Enter can't send twice.
+        if (!cannotSend) onSend()
         return
       }
       if (e.key === "Tab" && !e.shiftKey && inFence) {
@@ -198,7 +208,7 @@ export function TicketChatInput({
         replaceRange(ta.selectionStart, ta.selectionEnd, "  ", { start: caret, end: caret })
       }
     },
-    [value, onSend, sendDisabled, replaceRange]
+    [value, onSend, cannotSend, replaceRange]
   )
 
   useLayoutEffect(() => {
@@ -211,38 +221,47 @@ export function TicketChatInput({
     }
   }, [value])
 
+  // Auto-grow: one row when empty, as tall as the text up to max-h-50, then
+  // it scrolls. Re-measured on every value, so it shrinks back after a send.
+  useLayoutEffect(() => {
+    const ta = textareaRef.current
+    if (!ta) return
+    ta.style.height = "auto"
+    ta.style.height = `${ta.scrollHeight}px`
+  }, [value])
+
   return (
     <div
       className={cn(
-        "bg-white border border-border rounded-[10px] shadow-[0px_4px_15px_0px_rgba(134,140,152,0.2)] mx-4 mb-4 overflow-hidden",
+        "bg-card border border-border rounded-lg shadow-soft mb-4 overflow-hidden transition-colors duration-150 ease-out focus-within:border-composer-border-focus",
         dragActive && "border-brand-primary ring-2 ring-brand-primary/30"
       )}
       onDragOver={handleDragOver}
       onDragLeave={() => setDragActive(false)}
       onDrop={handleDrop}
     >
-      <div className="bg-muted flex items-center gap-2 px-4 py-2.5 border-b border-border">
+      <div className="bg-muted flex flex-wrap items-center gap-2 px-4 py-2.5 border-b border-border max-md:gap-1 max-md:px-3">
         <Button type="button" variant="ghost" size="sm" className="w-8 p-0" onClick={() => insertFormat("**")} title="Bold">
-          <Bold className="w-3.5 h-3.5" />
+          <Icon name="fi-rr-b" />
         </Button>
         <Button type="button" variant="ghost" size="sm" className="w-8 p-0" onClick={() => insertFormat("*")} title="Italic">
-          <Italic className="w-3.5 h-3.5" />
+          <Icon name="fi-rr-italic" />
         </Button>
         <Button type="button" variant="ghost" size="sm" className="w-8 p-0" onClick={() => insertFormat("~~")} title="Strikethrough">
-          <Strikethrough className="w-4 h-4" />
+          <Icon name="fi-rr-strikethrough" />
         </Button>
         <div className="w-px h-5 bg-foreground mx-1" />
         <Button type="button" variant="ghost" size="sm" className="w-8 p-0" onClick={() => insertFormat("[", "](url)")} title="Link">
-          <Link className="w-4 h-4" />
+          <Icon name="fi-rr-link" />
         </Button>
         <Button type="button" variant="ghost" size="sm" className="w-8 p-0" onClick={() => insertLinePrefix("- ")} title="Bullet list">
-          <List className="w-4 h-4" />
+          <Icon name="fi-rr-list" />
         </Button>
         <Button type="button" variant="ghost" size="sm" className="w-8 p-0" onClick={insertCode} title="Inline code">
-          <Code className="w-[18px] h-[18px]" />
+          <Icon name="fi-rr-code-simple" />
         </Button>
         <Button type="button" variant="ghost" size="sm" className="w-8 p-0" onClick={() => insertCodeBlock()} title="Code block">
-          <SquareCode className="w-[18px] h-[18px]" />
+          <Icon name="fi-rr-square-code" />
         </Button>
         <Button
           type="button"
@@ -253,7 +272,7 @@ export function TicketChatInput({
           onClick={onImageClick}
           disabled={!onImageClick}
         >
-          <ImageIcon className="w-[18px] h-[18px]" />
+          <Icon name="fi-rr-picture" />
         </Button>
         {toolbarEndContent != null && <div className="ml-auto">{toolbarEndContent}</div>}
       </div>
@@ -262,27 +281,30 @@ export function TicketChatInput({
           ref={textareaRef}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
-          className="min-h-[100px] max-h-32 resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 text-[17px] text-muted-foreground placeholder:text-muted-foreground"
+          placeholder={disabled ? "This ticket is closed. New messages can't be sent." : placeholder}
+          disabled={!!disabled}
+          aria-disabled={!!disabled}
+          rows={1}
+          className="min-h-0 max-h-50 resize-none overflow-y-auto border-0 shadow-none outline-none focus-visible:ring-0 focus-visible:ring-offset-0 text-base text-muted-foreground placeholder:truncate placeholder:text-muted-foreground disabled:cursor-not-allowed"
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}
           spellCheck={!isInsideOpenFence(value, value.length)}
         />
         <div className="flex items-center gap-2 mt-2">
-          <Button variant="ghost" size="sm" className="h-[22px] w-[22px] p-0" title={ILLUSTRATIVE_BUTTON_TOOLTIP}>
-            <Plus className="w-3.5 h-3.5" />
+          <Button variant="ghost" size="sm" className="size-6 p-0" title={ILLUSTRATIVE_BUTTON_TOOLTIP}>
+            <Icon name="fi-rr-plus" />
           </Button>
-          <Button variant="ghost" size="sm" className="h-[22px] w-[22px] p-0" title={ILLUSTRATIVE_BUTTON_TOOLTIP}>
-            <Smile className="w-[18px] h-[18px]" />
+          <Button variant="ghost" size="sm" className="size-6 p-0" title={ILLUSTRATIVE_BUTTON_TOOLTIP}>
+            <Icon name="fi-rr-smile" />
           </Button>
-          <Button variant="ghost" size="sm" className="h-[22px] w-[22px] p-0" title={ILLUSTRATIVE_BUTTON_TOOLTIP}>
-            <AtSign className="w-[17px] h-[17px]" />
+          <Button variant="ghost" size="sm" className="size-6 p-0" title={ILLUSTRATIVE_BUTTON_TOOLTIP}>
+            <Icon name="fi-rr-at" />
           </Button>
-          <Button variant="ghost" size="sm" className="h-[22px] w-[22px] p-0" title={ILLUSTRATIVE_BUTTON_TOOLTIP}>
-            <Video className="w-[22px] h-[22px]" />
+          <Button variant="ghost" size="sm" className="size-6 p-0" title={ILLUSTRATIVE_BUTTON_TOOLTIP}>
+            <Icon name="fi-rr-video-camera-alt" />
           </Button>
-          <Button variant="ghost" size="sm" className="h-[22px] w-[22px] p-0" title={ILLUSTRATIVE_BUTTON_TOOLTIP}>
-            <Mic className="w-[22px] h-[22px]" />
+          <Button variant="ghost" size="sm" className="size-6 p-0" title={ILLUSTRATIVE_BUTTON_TOOLTIP}>
+            <Icon name="fi-rr-microphone" />
           </Button>
           {imagesUploading && (
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground" role="status">
@@ -293,10 +315,16 @@ export function TicketChatInput({
           <div className="ml-auto">
             <Button
               onClick={onSend}
-              disabled={!!sendDisabled}
+              disabled={cannotSend}
+              aria-busy={!!sending}
+              title={sending ? "Sending…" : disabled ? "This ticket is closed" : "Send"}
               className="bg-transparent hover:bg-transparent p-0 h-auto w-auto disabled:opacity-50"
             >
-              <Send className="w-[26px] h-[26px] text-foreground" />
+              {sending ? (
+                <Loader2 className="size-5 text-foreground animate-spin" />
+              ) : (
+                <Icon name="fi-rr-paper-plane-top" size={5} className="text-foreground" />
+              )}
             </Button>
           </div>
         </div>

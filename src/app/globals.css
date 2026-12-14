@@ -1,4 +1,5 @@
-@import "tailwindcss";
+/* Scan only src/ for classes (the repo root holds tool folders Tailwind should not read). */
+@import "tailwindcss" source("../");
 @import "tw-animate-css/prefix";
 @import "@flaticon/flaticon-uicons/css/all/all.css";
 
@@ -6,12 +7,36 @@
 
 @theme inline {
   --color-brand-primary: var(--brand-primary);
+  --color-brand-primary-hover: var(--brand-primary-hover);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-text-secondary: var(--text-secondary);
+  --color-surface-hover: var(--surface-hover);
+  --color-surface-active: var(--surface-active);
+  --color-border-control: var(--border-control);
+  --color-border-avatar: var(--border-avatar);
   --color-status-success-bg: var(--status-success-bg);
   --color-status-success-text: var(--status-success-text);
   --color-status-warning-bg: var(--status-warning-bg);
   --color-status-warning-text: var(--status-warning-text);
   --color-status-high-bg: var(--status-high-bg);
   --color-status-high-text: var(--status-high-text);
+  --color-step-todo: var(--step-todo);
+  --color-badge-neutral-bg: var(--badge-neutral-bg);
+  --color-badge-neutral-text: var(--badge-neutral-text);
+  --color-badge-muted-text: var(--badge-muted-text);
+  --color-badge-outline-bg: var(--badge-outline-bg);
+  --color-badge-outline-border: var(--badge-outline-border);
+  --color-badge-outline-text: var(--badge-outline-text);
+  --color-badge-info-bg: var(--badge-info-bg);
+  --color-badge-info-text: var(--badge-info-text);
+  --color-badge-success-bg: var(--badge-success-bg);
+  --color-badge-success-text: var(--badge-success-text);
+  --color-badge-strong-bg: var(--badge-strong-bg);
+  --color-badge-strong-text: var(--badge-strong-text);
+  --color-badge-emphasis-text: var(--badge-emphasis-text);
+  --color-badge-dot-core: var(--badge-dot-core);
+  --color-badge-dot-community: var(--badge-dot-community);
+  --color-badge-dot-extended: var(--badge-dot-extended);
   --color-page-muted: var(--page-muted);
   --color-avatar-1: var(--avatar-1);
   --color-avatar-2: var(--avatar-2);
@@ -22,15 +47,22 @@
   --color-avatar-7: var(--avatar-7);
   --color-avatar-8: var(--avatar-8);
   --color-avatar-9: var(--avatar-9);
+  --color-avatar-guest-bg: var(--avatar-guest-bg);
+  --color-avatar-guest-fg: var(--avatar-guest-fg);
   --color-border-subtle: var(--border-subtle);
   --color-text-heading: var(--text-heading);
   --color-text-muted: var(--text-muted);
   --color-bg-subtle: var(--bg-subtle);
   --color-text-tertiary: var(--text-tertiary);
+  --color-text-note: var(--text-note);
+  --color-text-chat-meta: var(--text-chat-meta);
+  --color-text-empty: var(--text-empty);
+  --color-composer-border-focus: var(--composer-border-focus);
   --color-support-header: var(--support-header);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-open-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;      /* Inter: text at 15px and below */
+  --font-display: var(--font-nudica), ui-sans-serif, system-ui, sans-serif; /* Nudica: text at 16px and above */
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -61,22 +93,386 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  /* Radius: sm 4 (badges), md 6 (controls), lg 8 (cards), xl 12 (modals, drawers) */
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: 12px;
+  /* Type scale additions (Tailwind defaults stay as they are) */
+  --text-2xs: 0.6875rem;              /* 11px — count badges only */
+  --text-2xs--line-height: 0.875rem;  /* 14px */
+  --text-ui: 0.8125rem;               /* 13px — sidebar, table cells, buttons, secondary text, header subtitles */
+  --text-ui--line-height: 1.125rem;   /* 18px */
+  --text-stat: 1.375rem;              /* 22px — KPI numbers */
+  --text-stat--line-height: 1.75rem;  /* 28px */
+  --text-title: 1.5rem;               /* 24px — page titles */
+  --text-title--line-height: 2rem;    /* 32px */
+  --text-display: 1.875rem;           /* 30px — public support welcome page only */
+  --text-display--line-height: 2.25rem; /* 36px */
+  /* Letter-spacing: never below 0 at 16px and above (no tight tracking on titles or sub-titles). */
+  /* Font weights. Inter is variable, so 450 renders as a true weight; Nudica is static and maps 450 to Regular and 600 to Bold (ranges in layout.tsx) */
+  --font-weight-book: 450;            /* sidebar + project menu items at rest */
+  --font-weight-subtitle: 550;        /* sub-titles: section, drawer, dialog and option-card titles at 16–18px (Nudica renders it as Medium) */
+  /* Shadows (GitHelp's soft grey-blue shadow is rgba(134,140,152,…)) */
+  --shadow-control: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 0 rgba(0, 0, 0, 0.04);
+  --shadow-soft: 0 4px 15px rgba(134, 140, 152, 0.2);
+  --shadow-popover: 0 4px 12px rgba(134, 140, 152, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.04);
+  --shadow-modal: 0 12px 40px rgba(134, 140, 152, 0.28), 0 0 0 1px rgba(0, 0, 0, 0.04);
+  --shadow-tab: 0 0 7px rgba(134, 140, 152, 0.3);
+  /* Motion: quick, purposeful, never bouncy */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* Durations are not a Tailwind theme namespace; expose them as utilities.
+   They also set --tw-duration so tw-animate-css animations (animate-in, accordion) pick them up. */
+/* Flaticon UIcons glyph box (see components/ui/icon.tsx). The glyph is a font
+   character, so the box and the font size both follow --icon-size. */
+@layer components {
+  /*
+   * Font by size: Inter (font-sans) for text at 15px and below, Nudica
+   * (font-display) for 16px and above. The body is 16px and set to
+   * font-display, and every size utility sets its own family, so nested
+   * sizes switch correctly in both directions. An explicit font-sans,
+   * font-display or font-mono on the same element still wins (utilities
+   * layer). Add any new size token here.
+   *
+   * @apply, not var(--font-sans): the --font-inter / --font-nudica variables
+   * come from next/font classes on <body>, so the theme variables on :root
+   * cannot resolve them and `font-family: var(--font-sans)` would silently
+   * inherit instead. @apply inlines the stack, like the utilities do.
+   */
+  .text-2xs,
+  .text-xs,
+  .text-ui,
+  .text-sm {
+    @apply font-sans;
+  }
+  .text-base,
+  .text-lg,
+  .text-xl,
+  .text-2xl,
+  .text-3xl,
+  .text-4xl,
+  .text-stat,
+  .text-title,
+  .text-display {
+    @apply font-display;
+  }
+  /* Inputs, selects and textareas are text-base on mobile and md:text-sm from 768px. */
+  .md\:text-sm {
+    @apply md:font-sans;
+  }
+  .file\:text-sm::file-selector-button {
+    @apply font-sans;
+  }
+
+  .icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: var(--icon-size, 1rem);
+    height: var(--icon-size, 1rem);
+    font-size: calc(var(--icon-size, 1rem) * 0.875);
+    line-height: 1;
+    pointer-events: none;
+  }
+}
+
+@utility duration-fast {
+  --tw-duration: var(--duration-fast);
+  transition-duration: var(--duration-fast);
+  animation-duration: var(--duration-fast);
+}
+@utility duration-base {
+  --tw-duration: var(--duration-base);
+  transition-duration: var(--duration-base);
+  animation-duration: var(--duration-base);
+}
+@utility duration-slow {
+  --tw-duration: var(--duration-slow);
+  transition-duration: var(--duration-slow);
+  animation-duration: var(--duration-slow);
+}
+
+/* Motion: containers appearing (fade + 4px rise). Only for stats cards on first mount —
+   never on settings sections, list rows or chat history (see CLAUDE.md → Motion). */
+@keyframes enter-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes fade-in-plain {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes fade-out-plain {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@utility animate-enter {
+  animation: enter-rise var(--duration-base) var(--ease-out) both;
+}
+@utility animate-leave {
+  animation: fade-out-plain var(--duration-fast) var(--ease-out) both;
+}
+/* Skeleton → content: a 150ms fade on arrival. */
+@utility animate-fade-in {
+  animation: fade-in-plain 150ms var(--ease-out) both;
+}
+/* 35ms stagger for up to 6 children (stats cards). */
+@utility stagger {
+  & > :nth-child(2) {
+    animation-delay: 35ms;
+  }
+  & > :nth-child(3) {
+    animation-delay: 70ms;
+  }
+  & > :nth-child(4) {
+    animation-delay: 105ms;
+  }
+  & > :nth-child(5) {
+    animation-delay: 140ms;
+  }
+  & > :nth-child(6) {
+    animation-delay: 175ms;
+  }
+}
+
+/* Overlays (Radix dialogs, menus, side sheets) — transform/opacity only. */
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes overlay-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes dialog-in {
+  /* DialogContent centres itself with Tailwind's `translate` property, which
+     composes with `transform`; keyframes must not translate or the offsets
+     stack and the dialog rests off-centre. */
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes dialog-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes menu-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes sheet-in-right {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes sheet-out-right {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@utility animate-overlay-in {
+  animation: overlay-in 150ms var(--ease-out) both;
+}
+@utility animate-overlay-out {
+  animation: overlay-out 120ms var(--ease-out) both;
+}
+@utility animate-dialog-in {
+  animation: dialog-in var(--duration-base) var(--ease-out) both;
+}
+@utility animate-dialog-out {
+  animation: dialog-out 120ms var(--ease-out) both;
+}
+@utility animate-menu-in {
+  animation: menu-in var(--duration-fast) var(--ease-out) both;
+}
+@utility animate-menu-out {
+  animation: menu-out 100ms var(--ease-out) both;
+}
+@utility animate-sheet-in {
+  animation: sheet-in-right var(--duration-slow) var(--ease-out) both;
+}
+@utility animate-sheet-out {
+  animation: sheet-out-right var(--duration-base) var(--ease-in-out) both;
+}
+
+/* Thin, unobtrusive scrollbar for the sidebar menu. The gutter is always
+   reserved so a scrollbar appearing never shifts the layout (overlay
+   scrollbars reserve nothing). With a pointer the thumb only shows while the
+   region is hovered or holds focus; touch devices keep their own overlay bar. */
+@utility scrollbar-subtle {
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  scrollbar-color: var(--border-subtle) transparent;
+  @media (hover: hover) {
+    scrollbar-color: transparent transparent;
+    &:hover,
+    &:focus-within {
+      scrollbar-color: var(--border-subtle) transparent;
+    }
+  }
+}
+
+/* Button depth: a sheen and shadow laid over whatever background-color the
+   variant already has (neither utility sets a colour). Values are the --btn-*
+   tokens in :root (dark-mode overrides in .dark).
+   The crisp top highlight carries the effect; the sheen is a barely visible
+   white fade to transparent, with no dark half that would grey out saturated
+   colours.
+   The shadows go through Tailwind's --tw-inset-shadow / --tw-shadow and the
+   composed box-shadow line, never a raw box-shadow, so the focus-visible ring
+   (--tw-ring-shadow) keeps rendering in every state. Do not combine with
+   another shadow-* class on the same element.
+   Hover brightens with filter; it is not in the Button's transition list, so
+   the step is instant. */
+@utility btn-depth {
+  --tw-inset-shadow: inset 0 1px 0 rgb(255 255 255 / var(--btn-highlight));
+  --tw-shadow: 0 1px 2px rgb(0 0 0 / var(--btn-drop));
+  background-image: linear-gradient(180deg, var(--btn-sheen-top), var(--btn-sheen-bottom));
+  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+
+  @media (hover: hover) {
+    &:hover {
+      filter: brightness(var(--btn-hover-brightness));
+    }
+  }
+  &:active {
+    --tw-inset-shadow: inset 0 1px 2px rgb(0 0 0 / var(--btn-press));
+    --tw-shadow: 0 0 #0000;
+    background-image: none;
+  }
+  &:disabled,
+  &[aria-disabled="true"] {
+    --tw-inset-shadow: 0 0 #0000;
+    --tw-shadow: 0 0 #0000;
+    background-image: none;
+    filter: none;
+  }
+}
+/* White or very light solid backgrounds: no gradient, a faint bottom edge
+   instead of the white top highlight. background-image is reset explicitly so
+   `dark:btn-depth-light` / `dark:btn-depth` can swap the two per theme. */
+@utility btn-depth-light {
+  --tw-inset-shadow: inset 0 -1px 0 rgb(0 0 0 / var(--btn-light-edge));
+  --tw-shadow: 0 1px 2px rgb(0 0 0 / var(--btn-drop));
+  background-image: none;
+  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+
+  @media (hover: hover) {
+    &:hover {
+      filter: brightness(var(--btn-hover-brightness));
+    }
+  }
+  &:active {
+    --tw-inset-shadow: inset 0 1px 2px rgb(0 0 0 / var(--btn-press));
+    --tw-shadow: 0 0 #0000;
+    background-image: none;
+  }
+  &:disabled,
+  &[aria-disabled="true"] {
+    --tw-inset-shadow: 0 0 #0000;
+    --tw-shadow: 0 0 #0000;
+    background-image: none;
+    filter: none;
+  }
 }
 
 :root {
   --radius: 0.625rem;
-  /* Brand colors – use for primary actions and accents; prefer semantic tokens (primary, border, etc.) where they fit */
-  --brand-primary: #3c2ec5;
+  /* Brand colors – use for primary actions and accents; prefer semantic tokens (primary, border, etc.) where they fit.
+     #554ABF passes WCAG AA on white (6.7:1) and is the default project colour in settings/branding. */
+  --brand-primary: #554abf;
+  --brand-primary-hover: #4a3fa3;
+  --brand-foreground: #ffffff;
   --border-subtle: #e1e1e1;
+  --border-control: rgba(0, 0, 0, 0.1);
+  --border-avatar: #e1e4ea;
   --text-heading: #0f0f11;
+  --text-secondary: #444444;
   --text-muted: #55555d;
+  /* Blue-grey tertiary; passes AA (4.5:1+) on white, page-muted, bg-subtle and the lavender tint */
+  --text-tertiary: #666b77;
+  /* Chat thread (light only, no .dark entries): system-note text follows the muted badge grey (#5c6370), metadata such as message timestamps and rate labels, right-panel empty text, composer border while focused */
+  --text-note: var(--badge-muted-text);
+  --text-chat-meta: #707785;
+  --text-empty: #767676;
+  --composer-border-focus: #8a909b;
   --bg-subtle: #f6f6f6;
-  --text-tertiary: #818185;
+  --surface-hover: rgba(0, 0, 0, 0.04);
+  --surface-active: rgba(0, 0, 0, 0.08);
   --support-header: #2d2a49;
+  /* Motion tokens */
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 240ms;
+  /* Button depth (btn-depth / btn-depth-light utilities): tune here.
+     Dark or saturated solid backgrounds: */
+  --btn-sheen-top: rgb(255 255 255 / 0.07); /* top of the gradient */
+  --btn-sheen-bottom: transparent;          /* bottom of the gradient: no dark half */
+  --btn-highlight: 0.15;           /* alpha of the inset white top highlight */
+  --btn-drop: 0.1;                 /* alpha of the 0 1px 2px drop shadow */
+  --btn-press: 0.18;               /* alpha of the pressed inset shadow */
+  --btn-hover-brightness: 1.06;    /* filter: brightness() on hover */
+  /* White or very light solid backgrounds (no gradient): */
+  --btn-light-edge: 0.06;          /* alpha of the inset bottom edge */
   --background: oklch(1 0 0);
   --foreground: #2E2D31;
   --card: oklch(1 0 0);
@@ -115,6 +511,25 @@
   --status-warning-text: #a1944a;
   --status-high-bg: #f4bccc;
   --status-high-text: #d63384;
+  /* Onboarding checklist: the dashed ring of a step that is not done (light mode only) */
+  --step-todo: #c4c8cf;
+  /* Semantic badge colours (ticket type, category, status, priority, tier dots). Every text/background pair is 4.5:1 or better, including muted text on the neutral fill and on list rows */
+  --badge-neutral-bg: #f1f2f4;
+  --badge-neutral-text: #3f4450;
+  --badge-muted-text: #5c6370;
+  --badge-outline-bg: #ffffff;
+  --badge-outline-border: #e1e4e8;
+  --badge-outline-text: #2b2f38;
+  --badge-info-bg: #eaf1fe;
+  --badge-info-text: #1d4fb8;
+  --badge-success-bg: #e3f6ea;
+  --badge-success-text: #17693a;
+  --badge-strong-bg: #14161a;
+  --badge-strong-text: #ffffff;
+  --badge-emphasis-text: #14161a;
+  --badge-dot-core: #7650d9;
+  --badge-dot-community: #0e7f6e;
+  --badge-dot-extended: #c2570c;
   /* Page/panel background */
   --page-muted: #f7f9ff;
   /* Avatar/helper palette (indexed) */
@@ -127,9 +542,16 @@
   --avatar-7: #f7f3d1;
   --avatar-8: #e1d5f7;
   --avatar-9: #bce5f6;
+  /* Guest avatar (visitor without an account): white ghost on a solid grey tile */
+  --avatar-guest-bg: #868c97;
+  --avatar-guest-fg: #ffffff;
 }
 
 .dark {
+  /* Button depth: a quieter highlight, and no drop shadow (black at 6% is not
+     visible against the dark surfaces). */
+  --btn-highlight: 0.08;
+  --btn-drop: 0;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -163,11 +585,18 @@
   --sidebar-ring: oklch(0.556 0 0);
   /* Brand colors – dark overrides */
   --brand-primary: #6c5ce7;
+  --brand-primary-hover: #7d6ff0;
+  --brand-foreground: #ffffff;
   --border-subtle: oklch(1 0 0 / 12%);
+  --border-control: rgba(255, 255, 255, 0.12);
+  --border-avatar: oklch(1 0 0 / 16%);
   --text-heading: #f0f0f2;
+  --text-secondary: #c9c9cf;
   --text-muted: #a1a1a8;
+  --text-tertiary: #9a9fab;
   --bg-subtle: #1e1e22;
-  --text-tertiary: #7a7a80;
+  --surface-hover: rgba(255, 255, 255, 0.06);
+  --surface-active: rgba(255, 255, 255, 0.1);
   --support-header: #1e1b34;
   /* Status badge colors – dark overrides */
   --status-success-bg: #1a3d33;
@@ -176,6 +605,23 @@
   --status-warning-text: #c4b55e;
   --status-high-bg: #3d1a28;
   --status-high-text: #e86ba0;
+  /* Semantic badge colours – dark overrides (strong is inverted; emphasis text diverges from strong-bg here) */
+  --badge-neutral-bg: #2a2d33;
+  --badge-neutral-text: #c9cdd6;
+  --badge-muted-text: #a4abb8;
+  --badge-outline-bg: transparent;
+  --badge-outline-border: oklch(1 0 0 / 16%);
+  --badge-outline-text: #e4e6eb;
+  --badge-info-bg: #1b2a47;
+  --badge-info-text: #9dbdf9;
+  --badge-success-bg: #17352a;
+  --badge-success-text: #7fd6a2;
+  --badge-strong-bg: #f1f2f4;
+  --badge-strong-text: #14161a;
+  --badge-emphasis-text: #f1f2f4;
+  --badge-dot-core: #9b7deb;
+  --badge-dot-community: #2fb39e;
+  --badge-dot-extended: #e08a4a;
   /* Page/panel background – dark override */
   --page-muted: #161620;
   /* Avatar/helper palette – dark overrides (slightly muted for dark backgrounds) */
@@ -188,6 +634,8 @@
   --avatar-7: #4d4a2a;
   --avatar-8: #382b4d;
   --avatar-9: #1f3a4d;
+  --avatar-guest-bg: #4b515a;
+  --avatar-guest-fg: #e4e6ea;
 }
 
 /* Code blocks in chat (Figma: code block style) — editor-like: header with
@@ -210,7 +658,7 @@
   padding: 0.25rem 0.5rem 0.25rem 1rem;
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--muted) 60%, var(--background));
-  font-family: var(--font-sans);
+  @apply font-sans; /* 11px: Inter (see "Font by size"); var(--font-sans) would not resolve here */
   font-size: 0.6875rem;
   line-height: 1.25rem;
   color: var(--muted-foreground);
@@ -254,22 +702,32 @@
   }
   body {
     @apply bg-background text-foreground;
-    /* Open Sans stylistic set: single-story 'a' (cv11) */
+    /* Inter character variant: single-storey 'a' (cv11). Inherited by every
+       element; Nudica has no cv11 feature, so it is a no-op there. */
     font-feature-settings: "cv11";
   }
   code,
   pre {
     font-family: var(--font-mono);
   }
-  /*
-   * Tighten tracking on headings that render at 18px+.
-   * Scoped via selector to h1–h4 (which match our typography scale
-   * for sizes >= 1.125rem). h5/h6 typically render <18px and keep
-   * default tracking. :where() keeps specificity at 0 so utility
-   * classes (e.g. tracking-normal) can override without !important.
-   */
-  :where(h1, h2, h3, h4) {
-    letter-spacing: -0.01em;
+}
+
+/* Buyer-facing pages: comfortable touch targets on phones. */
+@media (max-width: 47.99rem) {
+  .touch-targets :where(button, [role="button"], [role="tab"], a.inline-flex, input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+    min-height: 2.5rem;
+  }
+}
+
+/* Reduced motion: keep state changes, drop the choreography. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

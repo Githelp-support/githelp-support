@@ -1,17 +1,18 @@
 "use client"
 
-import { Info, Landmark, Loader2 } from "lucide-react"
+import { Icon } from "@/components/ui/icon"
 import { Button } from "@/components/ui/button"
-import { Sidebar } from "@/components/layout/sidebar"
 import { Header } from "@/components/layout/header"
 import { useHelper } from "@/hooks/useHelpers"
-import { getAvatarColorHexForId } from "@/lib/constants"
+import { SQUIRCLE_RADIUS } from "@/lib/constants"
+import { ProfileAvatar } from "@/components/ui/profile-avatar"
 import { useProjectSelection } from "@/contexts/project-context"
 import { useCurrentHelper } from "@/hooks/useCurrentHelper"
 import { useUser } from "@/contexts/user-context"
 import { useStartHelperPaymentConnect } from "@/hooks/usePaymentConnect"
 import { usePaymentStatus } from "@/hooks/usePaymentStatus"
 import { connectStatusLabel } from "@/lib/payment-status"
+import { ListSkeleton } from "@/components/ui/skeleton"
 
 export default function HelperPayoutPage() {
   const { user } = useUser()
@@ -42,67 +43,60 @@ export default function HelperPayoutPage() {
 
   if (!projectId) {
     return (
-      <div className="flex h-screen overflow-hidden">
-        <Sidebar />
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <Header title="Payout" subtitle="Set up payout details for support" />
-          <main className="flex-1 overflow-auto p-6">
+      <div className="flex-1 flex flex-col overflow-hidden">
+        <Header title="Payout" subtitle="Set up payout details for support" />
+        <main className="flex-1 overflow-auto px-14 pt-2 pb-10">
+          <div className="max-w-3xl divide-y divide-border-subtle">
             <p className="text-muted-foreground">Select a project to view and edit your payout details.</p>
-          </main>
-        </div>
+          </div>
+        </main>
       </div>
     )
   }
 
   if (!currentHelperLoading && projectId && helperId === null) {
     return (
-      <div className="flex h-screen overflow-hidden">
-        <Sidebar />
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <Header title="Payout" subtitle="Set up payout details for support" />
-          <main className="flex-1 overflow-auto p-6">
+      <div className="flex-1 flex flex-col overflow-hidden">
+        <Header title="Payout" subtitle="Set up payout details for support" />
+        <main className="flex-1 overflow-auto px-14 pt-2 pb-10">
+          <div className="max-w-3xl divide-y divide-border-subtle">
             <p className="text-sm text-left pl-2 text-muted-foreground">You are not registered as a helper in this project.</p>
-          </main>
-        </div>
+          </div>
+        </main>
       </div>
     )
   }
 
   if (isLoading || !helperData) {
     return (
-      <div className="flex h-screen overflow-hidden">
-        <Sidebar />
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <Header title="Payout" subtitle="Set up payout details for support" />
-          <main className="flex-1 overflow-auto p-6 flex items-center justify-center">
-            <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
-          </main>
-        </div>
+      <div className="flex-1 flex flex-col overflow-hidden">
+        <Header title="Payout" subtitle="Set up payout details for support" />
+        <main className="flex-1 overflow-auto px-14 pt-2 pb-10">
+          <ListSkeleton rows={4} avatar={false} badge={false} className="max-w-3xl divide-y-0" />
+        </main>
       </div>
     )
   }
 
   const displayName = helperData.user?.name || "Unknown"
-  const displayAvatar = (displayName || "U")[0].toUpperCase()
 
   return (
-    <div className="flex h-screen overflow-hidden">
-      <Sidebar />
+    <div className="flex-1 flex flex-col overflow-hidden">
+      <Header title="Payout" subtitle="Set up payout details for support" />
 
-      <div className="flex-1 flex flex-col overflow-hidden">
-        <Header title="Payout" subtitle="Set up payout details for support" />
-
-        <main className="flex-1 overflow-auto py-6 px-8">
+      <main className="flex-1 overflow-auto px-14 pt-2 pb-10">
+        <div className="max-w-3xl divide-y divide-border-subtle">
           <div className="bg-card rounded-lg py-6 pr-6">
             <div className="flex items-center gap-2">
-              <h2 className="text-base font-semibold text-foreground">Payout details</h2>
-              <Info className="w-4 h-4 text-muted-foreground" />
+              <h2 className="text-base font-subtitle text-foreground">Payout details</h2>
+              <Icon name="fi-rr-info" className="text-muted-foreground" />
             </div>
 
             <div className="mt-8 flex flex-col gap-10">
               {/* Stripe → helper avatar connection */}
               <div className="flex items-center gap-1">
-                <div className="flex size-[42px] shrink-0 items-center justify-center bg-[#635bff] rounded-[14px]">
+                {/* Third-party brand colour (Stripe); kept on purpose, not a token. */}
+                <div className={`flex size-[42px] shrink-0 items-center justify-center bg-[#635bff] ${SQUIRCLE_RADIUS[42]}`}>
                   <img
                     src="/images/stripe-svg.svg"
                     alt="Stripe"
@@ -114,12 +108,12 @@ export default function HelperPayoutPage() {
                   <span className="size-1 rounded-full bg-muted-foreground/40" />
                   <span className="size-1 rounded-full bg-muted-foreground/40" />
                 </div>
-                <div
-                  className="flex size-[42px] shrink-0 items-center justify-center rounded-[14px] text-foreground font-medium"
-                  style={{ backgroundColor: getAvatarColorHexForId(helperData.user_id ?? helperData.helper_id) }}
-                >
-                  {displayAvatar}
-                </div>
+                <ProfileAvatar
+                  id={helperData.user_id ?? helperData.helper_id}
+                  name={displayName}
+                  avatarUrl={helperData.user?.avatar_url ?? user?.avatarUrl}
+                  className={`w-[42px] h-[42px] ${SQUIRCLE_RADIUS[42]}`}
+                />
               </div>
 
               <p className="max-w-[502px] text-sm leading-normal tracking-tight text-text-muted">
@@ -128,11 +122,11 @@ export default function HelperPayoutPage() {
 
               <div className="flex items-center gap-3">
                 <Button
-                  className="w-fit px-5 py-2.5 text-[13px] font-medium bg-[#635bff] text-white hover:bg-[#5851e5]"
+                  className="w-fit px-5 py-2.5 text-ui font-medium bg-[#635bff] text-white hover:bg-[#5851e5]"
                   onClick={handleSetupPayout}
                   disabled={!userId || startConnect.isPending}
                 >
-                  <Landmark className="w-4 h-4" />
+                  <Icon name="fi-rr-bank" />
                   {startConnect.isPending ? "Starting..." : "Set up payout with Stripe"}
                 </Button>
                 <span className="text-sm text-muted-foreground">
@@ -141,8 +135,8 @@ export default function HelperPayoutPage() {
               </div>
             </div>
           </div>
-        </main>
-      </div>
+        </div>
+      </main>
     </div>
   )
 }

@@ -1,10 +1,9 @@
 "use client"
 
 import Link from "next/link"
-import { MessageCircle, BookOpen, Mail, ArrowRight } from "lucide-react"
+import { Icon } from "@/components/ui/icon"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { Sidebar } from "@/components/layout/sidebar"
 import { Header } from "@/components/layout/header"
 import {
   Accordion,
@@ -48,12 +47,12 @@ const ADMIN_FAQ_ITEMS = [
   {
     question: "How do I set up SLAs for my project?",
     answer:
-      "Go to SLAs in the sidebar to define service-level agreements — response and resolution targets for tickets. Once configured, SLAs are applied to incoming tickets so you and your helpers can see which ones are at risk of breaching.",
+      "Go to SLAs in the sidebar to define service-level agreements - response and resolution targets for tickets. Once configured, SLAs are applied to incoming tickets so you and your helpers can see which ones are at risk of breaching.",
   },
   {
     question: "How do I customize my project's support landing page?",
     answer:
-      "Open your project's settings to update the landing-page branding — logo, name, and description shown on the public support page. Changes appear immediately on your project's support URL, so users always see up-to-date branding.",
+      "Open your project's settings to update the landing-page branding - logo, name, and description shown on the public support page. Changes appear immediately on your project's support URL, so users always see up-to-date branding.",
   },
   {
     question: "How do I configure payment settings and payouts?",
@@ -72,14 +71,14 @@ const ADMIN_FAQ_ITEMS = [
 const HELPER_FAQ_ITEMS = [
   SHARED_FAQ_ITEMS[0],
   {
-    question: "I'm a helper — how do I claim and work on tickets?",
+    question: "I'm a helper - how do I claim and work on tickets?",
     answer:
       "Go to Tickets in the sidebar to see available tickets. Open a ticket and use the 'Claim' action to assign it to yourself. You can then chat with the user and log time. Each logged entry has to be accepted or declined by the user before you can end the session; if they decline, their reason is posted in the chat so you can log a corrected entry. Entries the user does not review within 24 hours are accepted automatically. Declined time is not charged. When done, end the session and mark the outcome.",
   },
   {
     question: "How do I log time on a ticket?",
     answer:
-      "Open a ticket you've claimed and log the time you've spent directly on it. Logged time is what your payouts and the project's reports are based on, so keep it up to date — you can adjust it before the ticket is marked as completed.",
+      "Open a ticket you've claimed and log the time you've spent directly on it. Logged time is what your payouts and the project's reports are based on, so keep it up to date - you can adjust it before the ticket is marked as completed.",
   },
   {
     question: "My payout looks wrong",
@@ -94,7 +93,7 @@ const HELPER_FAQ_ITEMS = [
   {
     question: "How do I manage my availability?",
     answer:
-      "Your availability settings control when you're shown as available to take tickets. Update them from your helper profile settings — if you're marked unavailable, new tickets won't be routed to you, but you can still work on tickets you've already claimed.",
+      "Your availability settings control when you're shown as available to take tickets. Update them from your helper profile settings - if you're marked unavailable, new tickets won't be routed to you, but you can still work on tickets you've already claimed.",
   },
   {
     question: "Where do I manage my helper profile?",
@@ -115,7 +114,7 @@ const USER_FAQ_ITEMS = [
   {
     question: "How do I open a support ticket?",
     answer:
-      "Go to Support > Tickets in the sidebar (or visit your project's support page) and create a new ticket describing your issue. A helper will claim it and follow up with you — you can track the status and reply from the same page.",
+      "Go to Support > Tickets in the sidebar (or visit your project's support page) and create a new ticket describing your issue. A helper will claim it and follow up with you - you can track the status and reply from the same page.",
   },
   {
     question: "How do I chat with support?",
@@ -123,7 +122,7 @@ const USER_FAQ_ITEMS = [
       "Open Support > Chat in the sidebar to start a live conversation with the project's support team. Chat is best for quick questions; for issues that need follow-up, create a ticket instead so nothing gets lost.",
   },
   {
-    question: "The helper logged time — what do I need to do?",
+    question: "The helper logged time - what do I need to do?",
     answer:
       "Every time a helper logs time on your ticket you get an Accept / Decline prompt in the chat. Please review each entry before the session ends. If you decline, you'll be asked for a short explanation, which is shared with the helper in the chat. Entries you do not review within 24 hours are accepted automatically. Declined time is not charged.",
   },
@@ -152,87 +151,83 @@ export default function HelpPage() {
   const faqItems = FAQ_ITEMS_BY_ROLE[role]
 
   return (
-    <div className="h-screen flex overflow-hidden">
-      <Sidebar />
+    <div className="flex-1 flex flex-col overflow-hidden">
+      <Header title="Help" subtitle="Get help with common issues" />
 
-      <div className="flex-1 flex flex-col overflow-hidden">
-        <Header title="Help" subtitle="Get help with common issues" />
+      <main className="flex-1 overflow-auto px-14 pt-6 pb-10">
+        <div className="max-w-3xl space-y-8">
+          {/* Intro */}
+          <div>
+            <h2 className="text-base font-subtitle text-foreground mb-1">Having an issue?</h2>
+            <p className="text-sm text-muted-foreground">
+              Use the topics below to find answers. If you still need help, reach out through support or create a ticket for your project.
+            </p>
+          </div>
 
-        <main className="flex-1 overflow-auto px-8 py-6">
-          <div className="max-w-3xl space-y-8">
-            {/* Intro */}
-            <div>
-              <h2 className="text-base font-semibold text-foreground mb-1">Having an issue?</h2>
-              <p className="text-sm text-muted-foreground">
-                Use the topics below to find answers. If you still need help, reach out through support or create a ticket for your project.
+          {/* FAQ */}
+          <Card>
+            <CardContent className="p-0">
+              <Accordion type="single" collapsible className="w-full">
+                {faqItems.map((item, index) => (
+                  <AccordionItem key={index} value={`item-${index}`} className="px-6">
+                    <AccordionTrigger className="text-foreground hover:no-underline hover:text-brand-primary">
+                      {item.question}
+                    </AccordionTrigger>
+                    <AccordionContent className="text-muted-foreground">
+                      {item.answer}
+                    </AccordionContent>
+                  </AccordionItem>
+                ))}
+              </Accordion>
+            </CardContent>
+          </Card>
+
+          {/* Get support CTA */}
+          <Card className="bg-muted/30">
+            <CardContent className="p-6">
+              <h3 className="font-semibold text-foreground mb-2">Still need help?</h3>
+              <p className="text-sm text-muted-foreground mb-4">
+                Get in touch with your project&apos;s support team or open a ticket.
               </p>
-            </div>
-
-            {/* FAQ */}
-            <Card className="border-[#E1E1E1] shadow-none rounded-lg">
-              <CardContent className="p-0">
-                <Accordion type="single" collapsible className="w-full">
-                  {faqItems.map((item, index) => (
-                    <AccordionItem key={index} value={`item-${index}`} className="px-6">
-                      <AccordionTrigger className="text-foreground hover:no-underline hover:text-brand-primary">
-                        {item.question}
-                      </AccordionTrigger>
-                      <AccordionContent className="text-muted-foreground">
-                        {item.answer}
-                      </AccordionContent>
-                    </AccordionItem>
-                  ))}
-                </Accordion>
-              </CardContent>
-            </Card>
-
-            {/* Get support CTA */}
-            <Card className="border-[#E1E1E1] shadow-none rounded-lg bg-muted/30">
-              <CardContent className="p-6">
-                <h3 className="font-semibold text-foreground mb-2">Still need help?</h3>
-                <p className="text-sm text-muted-foreground mb-4">
-                  Get in touch with your project&apos;s support team or open a ticket.
-                </p>
-                <div className="flex flex-wrap gap-3">
-                  {isAuthenticated && (
-                    <>
-                      <Button asChild className="bg-brand-primary hover:bg-brand-primary/90 text-white">
-                        <Link href={GITHELP_SUPPORT_URL} className="inline-flex items-center gap-2">
-                          <MessageCircle className="w-4 h-4" />
-                          Open support chat
-                          <ArrowRight className="w-4 h-4" />
-                        </Link>
-                      </Button>
-                      <Button variant="outline" asChild>
-                        <Link href="/support/tickets" className="inline-flex items-center gap-2">
-                          <Mail className="w-4 h-4" />
-                          My tickets
-                        </Link>
-                      </Button>
-                    </>
-                  )}
-                  {!isAuthenticated && (
-                    <Button asChild className="bg-brand-primary hover:bg-brand-primary/90 text-white">
-                      <Link href="/auth/signin" className="inline-flex items-center gap-2">
-                        Sign in to get support
-                        <ArrowRight className="w-4 h-4" />
+              <div className="flex flex-wrap gap-3">
+                {isAuthenticated && (
+                  <>
+                    <Button asChild className="bg-brand-primary hover:bg-brand-primary/90 text-brand-foreground">
+                      <Link href={GITHELP_SUPPORT_URL} className="inline-flex items-center gap-2">
+                        <Icon name="fi-rr-comment" />
+                        Open support chat
+                        <Icon name="fi-rr-arrow-right" />
                       </Link>
                     </Button>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
+                    <Button variant="outline" asChild>
+                      <Link href="/support/tickets" className="inline-flex items-center gap-2">
+                        <Icon name="fi-rr-envelope" />
+                        My tickets
+                      </Link>
+                    </Button>
+                  </>
+                )}
+                {!isAuthenticated && (
+                  <Button asChild className="bg-brand-primary hover:bg-brand-primary/90 text-brand-foreground">
+                    <Link href="/auth/signin" className="inline-flex items-center gap-2">
+                      Sign in to get support
+                      <Icon name="fi-rr-arrow-right" />
+                    </Link>
+                  </Button>
+                )}
+              </div>
+            </CardContent>
+          </Card>
 
-            {/* Documentation link placeholder */}
-            <div className="flex items-center gap-3 text-sm text-muted-foreground">
-              <BookOpen className="w-5 h-5 shrink-0" />
-              <span>
-                For detailed guides and API docs, see Documentation in the sidebar when available.
-              </span>
-            </div>
+          {/* Documentation link placeholder */}
+          <div className="flex items-center gap-3 text-sm text-muted-foreground">
+            <Icon name="fi-rr-book-alt" size={5} className="shrink-0" />
+            <span>
+              For detailed guides and API docs, see Documentation in the sidebar when available.
+            </span>
           </div>
-        </main>
-      </div>
+        </div>
+      </main>
     </div>
   )
 }

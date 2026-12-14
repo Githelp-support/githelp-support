@@ -1,16 +1,31 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase/client"
-import { Loader2 } from "lucide-react"
+import { Loader } from "@/components/ui/loader"
 import { useOnboardingStatus } from "@/hooks/useOnboardingStatus"
 import { useAcceptProjectInvite } from "@/hooks/useProject"
 import { useEnterProject } from "@/hooks/useEnterProject"
 import { homeRouteForRole } from "@/lib/roles"
 import { ensureUserOrganization } from "@/lib/organizations"
-import { safeRelativeRedirect } from "@/lib/safe-redirect"
+import { safeInternalPathOrNull, storePendingRedirect } from "@/lib/safe-redirect"
+import { hasSignedInSession } from "@/lib/supabase/auth-state"
+import { adoptionLandingForRedirect, runGuestAdoptionFlow } from "@/lib/guest-adoption"
+import {
+  AUTH_CALLBACK_FAILURE_COPY,
+  authCallbackFailure,
+  handlesOwnOnboarding,
+  signInRetryHref,
+  type AuthCallbackFailure,
+} from "@/lib/sign-in-href"
+import { notifyGuestAdoptionResult } from "@/lib/guest-adoption-toast"
+import { useGuestSignInPresence } from "@/hooks/useGuestPresence"
+
+/** An MCP/OAuth client's consent page (/oauth/consent) is waiting for this sign-in. */
+const isOAuthConsentPath = (path: string | null): path is string => !!path && path.startsWith("/oauth/")
 
 export default function AuthConfirmedPage() {
   const router = useRouter()
@@ -24,34 +39,68 @@ export default function AuthConfirmedPage() {
   // The callback below accepts an invite, so it must run once per mount even
   // if a dependency changes identity while it is in flight.
   const hasHandledCallback = useRef(false)
+  // Until the real session lands, keep the guest's open tickets alive.
+  useGuestSignInPresence()
+
+  // Open-redirect guard: only same-origin paths are ever navigated to.
+  const requestedRedirect = safeInternalPathOrNull(searchParams.get("redirect"))
+  // After linking a guest conversation (or discarding one), land on the
+  // right chat instead of the requested page (see landingAfterGuestAdoption).
+  const [adoptionLanding, setAdoptionLanding] = useState<string | null>(null)
+  // The sign-in link couldn't complete in this browser (PKCE) or expired.
+  const [linkFailed, setLinkFailed] = useState<Exclude<AuthCallbackFailure, "cancelled"> | null>(null)
+  const redirectTo = adoptionLanding ?? requestedRedirect
 
   useEffect(() => {
     if (hasHandledCallback.current) return
     hasHandledCallback.current = true
 
     const handleAuthCallback = async () => {
-      // Wait for Supabase to finish the sign-in callback. A slow session
-      // exchange gets a few more chances before we give up.
-      let session = null
-      for (let attempt = 0; attempt < 6 && !session?.user; attempt++) {
-        await new Promise(resolve => setTimeout(resolve, 500))
-        session = (await supabase.auth.getSession()).data.session
-      }
+      // getSession() awaits the client's start-up, which exchanges the PKCE
+      // ?code= of this callback.
+      const { data: { session } } = await supabase.auth.getSession()
 
-      if (!session?.user) {
-        // Keep where the user was going (e.g. an AI app's consent page).
-        const redirect = safeRelativeRedirect(searchParams.get("redirect"))
-        const params = new URLSearchParams()
-        if (redirect) params.set("redirect", redirect)
-        if (searchParams.get("skipOnboarding") === "true") params.set("skipOnboarding", "true")
-        if (searchParams.get("githubVerify") === "1") params.set("githubVerify", "1")
-        router.push(params.size ? `/auth/signin?${params.toString()}` : "/auth/signin")
+      // A still-anonymous guest session (or none) means the real sign-in
+      // didn't land. A link that can't complete here (other browser, expired)
+      // gets an explanation; a cancelled sign-in goes back to sign-in —
+      // both keep where they were heading and the support-customer flag.
+      if (!session?.user || !hasSignedInSession(session)) {
+        // initialize() returns the (cached) start-up result, incl. a failed
+        // PKCE exchange's error code.
+        const { error: initError } = await supabase.auth.initialize()
+        const failure =
+          typeof window !== "undefined"
+            ? authCallbackFailure(
+                window.location.search,
+                window.location.hash,
+                initError ? ((initError as { code?: string }).code ?? "unknown") : null,
+              )
+            : null
+        if (failure && failure !== "cancelled") {
+          setLinkFailed(failure)
+          return
+        }
+        router.push(signInRetryHref(requestedRedirect, searchParams.get("skipOnboarding") === "true"))
         return
       }
 
+      // Shared post-sign-in step (OAuth and e-mail links both land here):
+      // automatically move tickets opened as a guest to this account. Network steps are capped at ~10 s; a transient
+      // failure keeps the key for a later retry. Never blocks sign-in.
+      const adoption = await runGuestAdoptionFlow({ timeoutMs: 10_000 })
+      notifyGuestAdoptionResult(adoption)
+      if (adoption.status === "adopted" || adoption.status === "elsewhere") {
+        void queryClient.invalidateQueries()
+      }
+      // Linked: land on the open conversation; discarded while heading to
+      // that conversation: a fresh composer instead of "Ticket not found".
+      // Invite / project-join destinations win (adoption still happened).
+      const landing = adoptionLandingForRedirect(adoption, requestedRedirect)
+      if (landing) setAdoptionLanding(landing)
+
       // Signing in to approve an AI connection: go straight back to the
       // consent page (below); a pending helper invite can wait.
-      if (safeRelativeRedirect(searchParams.get("redirect"))?.startsWith("/oauth/")) {
+      if (isOAuthConsentPath(requestedRedirect)) {
         setIsProcessing(false)
         return
       }
@@ -59,9 +108,11 @@ export default function AuthConfirmedPage() {
       // If user signed in with GitHub and is NOT already a project member,
       // check for pending helper invite by github_username and auto-accept.
       // Skip this block entirely for existing members so a stale invite
-      // doesn't hijack every subsequent login.
+      // doesn't hijack every subsequent login, and when the user arrived
+      // from a specific invite link — that page accepts its own token.
       const providers = (session.user.app_metadata?.providers as string[] | undefined) ?? []
-      if (providers.includes("github")) {
+      const cameFromInviteLink = !!requestedRedirect && requestedRedirect.startsWith("/invite/")
+      if (providers.includes("github") && !cameFromInviteLink) {
         try {
           // Check if user is already an active member of any project
           const { data: existingMemberships } = await supabase
@@ -100,7 +151,8 @@ export default function AuthConfirmedPage() {
                 // held there (helper for helper invites), same as the
                 // /invite/[token] page.
                 const role = await enterProject(joinedProjectId)
-                router.push(homeRouteForRole(role))
+                // A linked guest conversation's landing beats the role home.
+                router.push(landing ?? homeRouteForRole(role))
                 return
               }
               // If accept failed (e.g. needs profile), redirect to invite page
@@ -117,15 +169,14 @@ export default function AuthConfirmedPage() {
     }
 
     handleAuthCallback()
-  }, [router, queryClient, acceptInviteAsync, enterProject, searchParams])
+  }, [router, queryClient, acceptInviteAsync, enterProject, requestedRedirect, searchParams])
 
   // An MCP/OAuth client is waiting on the consent page: go straight back
-  // there. Signing in to approve an AI connection is not onboarding — no
-  // organization, no role switch.
+  // there (the requested page, never a guest-adoption landing). Signing in to
+  // approve an AI connection is not onboarding — no organization, no role switch.
   useEffect(() => {
     if (isProcessing) return
-    const redirectTo = safeRelativeRedirect(searchParams.get("redirect"))
-    if (!redirectTo?.startsWith("/oauth/")) return
+    if (!isOAuthConsentPath(requestedRedirect)) return
     if (onboardingLoading) return
     // Someone who isn't on any project team is a support user (customer):
     // set them up like the support chat's sign-in does, so visiting the app
@@ -137,30 +188,30 @@ export default function AuthConfirmedPage() {
         localStorage.setItem("userRole", "user")
       }
     }
-    router.push(redirectTo)
-  }, [isProcessing, onboardingLoading, onboardingStatus, router, searchParams])
+    router.push(requestedRedirect)
+  }, [isProcessing, onboardingLoading, onboardingStatus, router, requestedRedirect])
 
   // Handle redirect after onboarding status is loaded
   useEffect(() => {
     if (isProcessing || onboardingLoading || !onboardingStatus) return
 
-    const redirectTo = safeRelativeRedirect(searchParams.get("redirect"))
-    if (redirectTo?.startsWith("/oauth/")) return // handled above
+    if (isOAuthConsentPath(requestedRedirect)) return // handled above
     const skipOnboarding = searchParams.get("skipOnboarding") === "true"
-    const isInviteRedirect = !!redirectTo && redirectTo.startsWith("/invite/")
-    
+    const selfOnboarding = handlesOwnOnboarding(redirectTo)
+
     // GitHub verification round-trip (e.g. claiming a repository on /r/…):
     // only proving GitHub access, so existing admins/helpers keep their role
     // and organization; others are set up like support users without
-    // overriding a role they already chose.
-    if (skipOnboarding && redirectTo && searchParams.get("githubVerify") === "1") {
+    // overriding a role they already chose. It returns to the page that
+    // started it (the requested one, never a guest-adoption landing).
+    if (skipOnboarding && requestedRedirect && searchParams.get("githubVerify") === "1") {
       if (!onboardingStatus.isMember) {
         void ensureUserOrganization("support")
         if (typeof window !== "undefined" && !localStorage.getItem("userRole")) {
           localStorage.setItem("userRole", "user")
         }
       }
-      router.push(redirectTo)
+      router.push(requestedRedirect)
       return
     }
 
@@ -177,39 +228,70 @@ export default function AuthConfirmedPage() {
       router.push(redirectTo)
       return
     }
-    
+
     // Admin/helper sign-in path (non-invite): ensure organization before proceeding
-    if (!skipOnboarding && !isInviteRedirect) {
+    if (!skipOnboarding && !selfOnboarding) {
       void ensureUserOrganization("admin")
     }
 
     // If there's a specific redirect and user doesn't need onboarding,
-    // go through the role chooser first (it skips itself for single-role accounts)
+    // let /auth/role resolve the role to act as and forward to it
     if (redirectTo && !onboardingStatus.needsOnboarding && onboardingStatus.isMember) {
       router.push(`/auth/role?redirect=${encodeURIComponent(redirectTo)}`)
       return
     }
 
+    // Invite links and project landing pages handle onboarding themselves
+    // (accepting / requesting marks the account as onboarded), so go there
+    // directly even for brand-new accounts instead of dropping the target.
+    if (redirectTo && selfOnboarding) {
+      router.push(redirectTo)
+      return
+    }
+
     // Otherwise, check onboarding status
     if (onboardingStatus.needsOnboarding) {
+      // Remember where they were heading; the wizard honours it once it
+      // completes (see /onboarding).
+      storePendingRedirect(redirectTo)
       router.push("/onboarding")
       return
     }
 
-    if (onboardingStatus.onboardingCompleted && !onboardingStatus.isMember) {
+    if (onboardingStatus.needsWaiting) {
       router.push("/onboarding/waiting")
       return
     }
 
-    // Default: go through the role chooser, forwarding any redirect URL
+    // Default: /auth/role resolves the role to act as (last used, else
+    // highest held) and lands in the app, forwarding any redirect URL
     router.push(redirectTo ? `/auth/role?redirect=${encodeURIComponent(redirectTo)}` : "/auth/role")
-  }, [isProcessing, onboardingLoading, onboardingStatus, router, searchParams])
+  }, [isProcessing, onboardingLoading, onboardingStatus, router, searchParams, redirectTo])
+
+  if (linkFailed) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-muted/50 p-4">
+        <div className="max-w-md rounded-lg border border-border bg-card p-6 text-center">
+          <h1 className="text-lg font-subtitle text-foreground mb-2">Sign-in didn&rsquo;t complete</h1>
+          <p className="text-sm text-muted-foreground">
+            {AUTH_CALLBACK_FAILURE_COPY[linkFailed].message}{" "}
+            <Link
+              href={signInRetryHref(requestedRedirect, searchParams.get("skipOnboarding") === "true")}
+              className="text-brand-primary font-medium hover:underline"
+            >
+              {AUTH_CALLBACK_FAILURE_COPY[linkFailed].action}
+            </Link>
+          </p>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-muted/50">
-      <div className="text-center">
-        <Loader2 className="w-8 h-8 animate-spin text-brand-primary mx-auto mb-4" />
-        <p className="text-[14px] text-muted-foreground">Completing sign in...</p>
+      <div className="text-center" role="status" aria-busy="true">
+        <Loader className="mx-auto mb-4" label="Completing sign in" />
+        <p className="text-sm text-muted-foreground">Completing sign in...</p>
       </div>
     </div>
   )

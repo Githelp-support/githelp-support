@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { formatDate } from "@/lib/format";
+import { excludeAbandonedGuestTickets } from "@/lib/guest-ticket-filters";
 import { supabase } from "@/lib/supabase/client";
 
 export interface TicketWithDetails {
@@ -20,6 +22,10 @@ export interface TicketWithDetails {
     completion_proposed_by?: string | null;
     completion_proposed_at?: string | null;
     completion_summary?: string | null;
+    /** SLA covering this ticket (billing goes through metered usage, not a card hold). */
+    sla_id?: string | null;
+    /** Opened by a visitor who hasn't signed in (guest ticket). */
+    guest?: boolean;
     keywords?: Array<{ value: string }>;
     help_categories?: Array<{ value: string; type: string }>;
     user?: {
@@ -54,6 +60,9 @@ export function useTicketsWithDetails(projectId?: string) {
                 query = query.eq("project_id", projectId);
             }
 
+            // Helper/admin list: never show abandoned guest tickets.
+            query = excludeAbandonedGuestTickets(query);
+
             const { data, error } = await query;
 
             if (error) throw error;
@@ -75,12 +84,13 @@ export function useTicketsWithDetails(projectId?: string) {
             const ticketIds = (data || []).map((t: any) => t.id);
             const { data: messageCounts } = await supabase
                 .from("tickets_messages")
-                .select("ticket_id")
+                .select("ticket_id, is_automatic")
                 .in("ticket_id", ticketIds)
                 .is("deleted_at", null);
 
             const countsMap = new Map<string, number>();
             messageCounts?.forEach((msg: any) => {
+                if (msg.is_automatic) return; // automatic welcome/notes are not messages people wrote
                 countsMap.set(
                     msg.ticket_id,
                     (countsMap.get(msg.ticket_id) || 0) + 1
@@ -109,8 +119,7 @@ export function useTicketsWithDetails(projectId?: string) {
         },
         enabled: !!projectId,
         retry: false,
-        staleTime: 1800000,
-        refetchOnReconnect: false,
+        staleTime: 60_000,
         refetchOnWindowFocus: false,
     });
 }
@@ -120,6 +129,13 @@ export interface UserActiveTicketSidebarItem {
     title: string;
     subtitle: string;
     date: string;
+    /** Ticket title, or the first message when the title is empty ("—" when neither exists). Untruncated: the list truncates with CSS. */
+    subject: string;
+    projectName: string;
+    /** First 8 characters of the ticket id. */
+    shortId: string;
+    /** Raw ISO `created_at`; `date` is the same instant as dd.mm.yyyy. */
+    createdAt: string;
     avatarUrl: string | null;
     avatarInitial: string;
     current: boolean;
@@ -236,7 +252,7 @@ export function useUserActiveTicketsSidebar(
 
             const { data: messages } = await supabase
                 .from("tickets_messages")
-                .select("id, ticket_id, content, created_at")
+                .select("id, ticket_id, content, created_at, is_automatic")
                 .in("ticket_id", ticketIds)
                 .is("deleted_at", null)
                 .order("created_at", { ascending: true });
@@ -244,8 +260,9 @@ export function useUserActiveTicketsSidebar(
             const firstMessageByTicket = new Map<string, { content: string }>();
             const lastMessageIdByTicket = new Map<string, string>();
             messages?.forEach(
-                (m: { id: string; ticket_id: string; content: string }) => {
-                    if (!firstMessageByTicket.has(m.ticket_id)) {
+                (m: { id: string; ticket_id: string; content: string; is_automatic?: boolean }) => {
+                    // The subtitle is the customer's question, not the automatic welcome/notes.
+                    if (!m.is_automatic && !firstMessageByTicket.has(m.ticket_id)) {
                         firstMessageByTicket.set(m.ticket_id, {
                             content: m.content,
                         });
@@ -253,13 +270,6 @@ export function useUserActiveTicketsSidebar(
                     lastMessageIdByTicket.set(m.ticket_id, m.id);
                 }
             );
-
-            const formatDate = (dateStr: string) => {
-                const d = new Date(dateStr);
-                return `${String(d.getDate()).padStart(2, "0")}.${String(
-                    d.getMonth() + 1
-                ).padStart(2, "0")}.${d.getFullYear()}`;
-            };
 
             const items = tickets.map((t) => {
                 const projectName = projectMap.get(t.project_id) ?? "Project";
@@ -273,7 +283,7 @@ export function useUserActiveTicketsSidebar(
                         ? firstMsg
                               .slice(0, USER_SIDEBAR_SUBTITLE_MAX_CHARS)
                               .trim() + "…"
-                        : firstMsg.trim() || "—";
+                        : firstMsg.trim() || "-";
                 const lastMessageId =
                     lastMessageIdByTicket.get(t.id) ?? null;
                 const lastRead = lastReadByTicket.get(t.id) ?? null;
@@ -284,6 +294,10 @@ export function useUserActiveTicketsSidebar(
                     id: t.id,
                     title: `${projectName} - ${t.id.slice(0, 8)}`,
                     subtitle,
+                    subject: t.title?.trim() || firstMsg.trim() || "-",
+                    projectName,
+                    shortId: t.id.slice(0, 8),
+                    createdAt: t.created_at,
                     date: formatDate(t.created_at),
                     avatarUrl: projectLogo,
                     avatarInitial: projectName[0]?.toUpperCase() ?? "?",
@@ -378,11 +392,12 @@ export function useUserTickets(userId?: string) {
             const ticketIds = tickets.map((t: any) => t.id);
             const { data: messageCounts } = await supabase
                 .from("tickets_messages")
-                .select("ticket_id")
+                .select("ticket_id, is_automatic")
                 .in("ticket_id", ticketIds)
                 .is("deleted_at", null);
             const countsMap = new Map<string, number>();
             messageCounts?.forEach((msg: any) => {
+                if (msg.is_automatic) return; // automatic welcome/notes are not messages people wrote
                 countsMap.set(msg.ticket_id, (countsMap.get(msg.ticket_id) || 0) + 1);
             });
 
@@ -517,8 +532,7 @@ export function useTicketWithDetails(ticketId?: string) {
         },
         enabled: !!ticketId,
         retry: false,
-        staleTime: 1800000,
-        refetchOnReconnect: false,
+        staleTime: 60_000,
         refetchOnWindowFocus: false,
     });
 }

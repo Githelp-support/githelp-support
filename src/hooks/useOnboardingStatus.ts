@@ -1,28 +1,50 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase/client";
+import { isSignedInUser } from "@/lib/supabase/auth-state";
+import { useUser } from "@/contexts/user-context";
 
 export interface OnboardingStatus {
     needsOnboarding: boolean;
     isMember: boolean;
     onboardingCompleted: boolean;
+    /** The user has asked to join a project as a helper and is awaiting approval. */
+    hasPendingRequest: boolean;
+    /**
+     * Onboarded, not yet a member of any project, and waiting on a helper
+     * request. Users who finished onboarding as plain "User" (no project,
+     * no request) are NOT waiting — they live in their private user context.
+     */
+    needsWaiting: boolean;
 }
 
 /**
  * Hook to check if user needs onboarding and their membership status
  */
 export function useOnboardingStatus() {
-    return useQuery({
-        queryKey: ["onboarding-status"],
+    // Keyed by the account so a guest who signs in (or another account on
+    // this browser) never reuses a cached status. Prefix invalidations of
+    // ["onboarding-status"] still match.
+    // Wait for the user context so the first fetch already has the right
+    // key; otherwise every hard load fetched twice and AuthGuard remounted
+    // the page when the key changed from "signed-out" to the account id.
+    const { user, isLoading: userLoading } = useUser();
+    const accountKey = user.id ?? (user.guestId ? `guest:${user.guestId}` : "signed-out");
+    const query = useQuery({
+        queryKey: ["onboarding-status", accountKey],
         queryFn: async (): Promise<OnboardingStatus> => {
             const {
                 data: { user },
             } = await supabase.auth.getUser();
 
-            if (!user) {
+            // Anonymous guests (public support chat) never onboard: they are
+            // signed out everywhere but their own support ticket.
+            if (!isSignedInUser(user)) {
                 return {
                     needsOnboarding: false,
                     isMember: false,
                     onboardingCompleted: false,
+                    hasPendingRequest: false,
+                    needsWaiting: false,
                 };
             }
 
@@ -36,6 +58,17 @@ export function useOnboardingStatus() {
 
             if (memberError) throw memberError;
             const isMember = (memberData?.length ?? 0) > 0;
+
+            // Outstanding helper join requests (RLS limits this to own rows)
+            const { data: requestData, error: requestError } = await supabase
+                .from("pending_user_requests")
+                .select("project_id")
+                .eq("user_id", user.id)
+                .eq("status", "pending")
+                .limit(1);
+
+            if (requestError) throw requestError;
+            const hasPendingRequest = (requestData?.length ?? 0) > 0;
 
             // Check onboarding completion status from public.users table
             const { data: userData, error: userError } = await supabase
@@ -54,17 +87,41 @@ export function useOnboardingStatus() {
             // User needs onboarding if they're not a member and haven't completed onboarding
             const needsOnboarding = !isMember && !onboardingCompleted;
 
+            const needsWaiting = onboardingCompleted && !isMember && hasPendingRequest;
+
             return {
                 needsOnboarding,
                 isMember,
                 onboardingCompleted,
+                hasPendingRequest,
+                needsWaiting,
             };
         },
         retry: false,
-        staleTime: 1800000,
-        refetchOnReconnect: false,
-        refetchOnWindowFocus: false,
+        // Membership / request status changes in *other* browsers (an admin
+        // approving a helper request), so keep this short and refresh on
+        // focus — otherwise AuthGuard bounces an approved helper back to
+        // /onboarding/waiting for the whole stale window.
+        staleTime: 60_000,
+        refetchOnReconnect: true,
+        refetchOnWindowFocus: true,
+        enabled: !userLoading,
     });
+    return userLoading ? ({ ...query, isLoading: true } as typeof query) : query;
+}
+
+/**
+ * The most recently fetched onboarding status in the cache. The query is
+ * keyed per account (["onboarding-status", account]), so a bare
+ * getQueryData(["onboarding-status"]) never matches.
+ */
+export function latestOnboardingStatus(queryClient: QueryClient): OnboardingStatus | undefined {
+    const queries = queryClient
+        .getQueryCache()
+        .findAll({ queryKey: ["onboarding-status"] })
+        .filter((q) => q.state.data !== undefined)
+        .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt);
+    return queries[0]?.state.data as OnboardingStatus | undefined;
 }
 
 /**
@@ -79,7 +136,7 @@ export function useCompleteOnboarding() {
                 data: { user },
             } = await supabase.auth.getUser();
 
-            if (!user) {
+            if (!isSignedInUser(user)) {
                 throw new Error("User not authenticated");
             }
 

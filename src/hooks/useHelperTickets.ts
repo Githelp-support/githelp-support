@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { formatDate } from "@/lib/format";
+import { excludeAbandonedGuestTickets } from "@/lib/guest-ticket-filters";
 import { supabase } from "@/lib/supabase/client";
 import type { Database } from "@/types/database";
 
@@ -9,6 +11,13 @@ export interface HelperClaimedTicketSidebarItem {
     title: string;
     subtitle: string;
     date: string;
+    /** Ticket title, or the first message when the title is empty ("—" when neither exists). Untruncated: the list truncates with CSS. */
+    subject: string;
+    projectName: string;
+    /** First 8 characters of the ticket id. */
+    shortId: string;
+    /** Raw ISO `created_at`; `date` is the same instant as dd.mm.yyyy. */
+    createdAt: string;
     avatarUrl: string | null;
     avatarInitial: string;
     /** Ticket creator's user id — used for deterministic avatar background color. */
@@ -101,14 +110,15 @@ export function useHelperClaimedTicketsSidebar(
                 currentTicketId &&
                 !tickets.some((t) => t.id === currentTicketId)
             ) {
-                const { data: currentTicket } = await supabase
-                    .from("tickets")
-                    .select(
-                        "id, title, description, created_at, updated_at, created_by, project_id, status"
-                    )
-                    .eq("id", currentTicketId)
-                    .is("deleted_at", null)
-                    .maybeSingle();
+                const { data: currentTicket } = await excludeAbandonedGuestTickets(
+                    supabase
+                        .from("tickets")
+                        .select(
+                            "id, title, description, created_at, updated_at, created_by, project_id, status"
+                        )
+                        .eq("id", currentTicketId)
+                        .is("deleted_at", null)
+                ).maybeSingle();
                 if (currentTicket) {
                     tickets = [currentTicket as SidebarTicketRow, ...tickets];
                 }
@@ -150,31 +160,27 @@ export function useHelperClaimedTicketsSidebar(
             const ticketIds = tickets.map((t) => t.id);
             const { data: messages } = await supabase
                 .from("tickets_messages")
-                .select("id, ticket_id, content, created_at")
+                .select("id, ticket_id, content, created_at, is_automatic")
                 .in("ticket_id", ticketIds)
                 .is("deleted_at", null)
                 .order("created_at", { ascending: true });
 
             const firstMessageByTicket = new Map<string, { content: string }>();
             const lastMessageIdByTicket = new Map<string, string>();
-            messages?.forEach((m: { id: string; ticket_id: string; content: string }) => {
-                if (!firstMessageByTicket.has(m.ticket_id)) {
+            messages?.forEach((m: { id: string; ticket_id: string; content: string; is_automatic?: boolean }) => {
+                // The subtitle is the customer's question, not the automatic welcome/notes.
+                if (!m.is_automatic && !firstMessageByTicket.has(m.ticket_id)) {
                     firstMessageByTicket.set(m.ticket_id, { content: m.content });
                 }
                 lastMessageIdByTicket.set(m.ticket_id, m.id);
             });
-
-            const formatDate = (dateStr: string) => {
-                const d = new Date(dateStr);
-                return `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
-            };
 
             const items = tickets.map((t) => {
                 const projectName = projectMap.get(t.project_id) ?? "Project";
                 const firstMsg = firstMessageByTicket.get(t.id)?.content ?? t.description ?? "";
                 const subtitle = firstMsg.length > SUBTITLE_MAX_CHARS
                     ? firstMsg.slice(0, SUBTITLE_MAX_CHARS).trim() + "…"
-                    : firstMsg.trim() || "—";
+                    : firstMsg.trim() || "-";
                 const creator = t.created_by ? userMap.get(t.created_by) : null;
                 const lastMessageId = lastMessageIdByTicket.get(t.id) ?? null;
                 const lastRead = lastReadByTicket.get(t.id) ?? null;
@@ -184,6 +190,10 @@ export function useHelperClaimedTicketsSidebar(
                     id: t.id,
                     title: `${projectName} - ${t.id.slice(0, 8)}`,
                     subtitle,
+                    subject: t.title?.trim() || firstMsg.trim() || "-",
+                    projectName,
+                    shortId: t.id.slice(0, 8),
+                    createdAt: t.created_at,
                     date: formatDate(t.created_at),
                     avatarUrl: creator?.avatar_url ?? null,
                     avatarInitial: creator?.name?.[0]?.toUpperCase() ?? "?",
@@ -261,14 +271,15 @@ export function useAdminActiveTicketsSidebar(
                 currentTicketId &&
                 !tickets.some((t) => t.id === currentTicketId)
             ) {
-                const { data: currentTicket } = await supabase
-                    .from("tickets")
-                    .select(
-                        "id, title, description, created_at, updated_at, created_by, project_id, status"
-                    )
-                    .eq("id", currentTicketId)
-                    .is("deleted_at", null)
-                    .maybeSingle();
+                const { data: currentTicket } = await excludeAbandonedGuestTickets(
+                    supabase
+                        .from("tickets")
+                        .select(
+                            "id, title, description, created_at, updated_at, created_by, project_id, status"
+                        )
+                        .eq("id", currentTicketId)
+                        .is("deleted_at", null)
+                ).maybeSingle();
                 if (currentTicket) {
                     tickets = [currentTicket as SidebarTicketRow, ...tickets];
                 }
@@ -335,7 +346,7 @@ export function useAdminActiveTicketsSidebar(
 
             const { data: messages } = await supabase
                 .from("tickets_messages")
-                .select("id, ticket_id, content, created_at")
+                .select("id, ticket_id, content, created_at, is_automatic")
                 .in("ticket_id", ticketIds)
                 .is("deleted_at", null)
                 .order("created_at", { ascending: true });
@@ -343,8 +354,9 @@ export function useAdminActiveTicketsSidebar(
             const firstMessageByTicket = new Map<string, { content: string }>();
             const lastMessageIdByTicket = new Map<string, string>();
             messages?.forEach(
-                (m: { id: string; ticket_id: string; content: string }) => {
-                    if (!firstMessageByTicket.has(m.ticket_id)) {
+                (m: { id: string; ticket_id: string; content: string; is_automatic?: boolean }) => {
+                    // The subtitle is the customer's question, not the automatic welcome/notes.
+                    if (!m.is_automatic && !firstMessageByTicket.has(m.ticket_id)) {
                         firstMessageByTicket.set(m.ticket_id, {
                             content: m.content,
                         });
@@ -352,13 +364,6 @@ export function useAdminActiveTicketsSidebar(
                     lastMessageIdByTicket.set(m.ticket_id, m.id);
                 }
             );
-
-            const formatDate = (dateStr: string) => {
-                const d = new Date(dateStr);
-                return `${String(d.getDate()).padStart(2, "0")}.${String(
-                    d.getMonth() + 1
-                ).padStart(2, "0")}.${d.getFullYear()}`;
-            };
 
             const items = tickets.map((t) => {
                 const projectName = projectMap.get(t.project_id) ?? "Project";
@@ -369,7 +374,7 @@ export function useAdminActiveTicketsSidebar(
                 const subtitle =
                     firstMsg.length > SUBTITLE_MAX_CHARS
                         ? firstMsg.slice(0, SUBTITLE_MAX_CHARS).trim() + "…"
-                        : firstMsg.trim() || "—";
+                        : firstMsg.trim() || "-";
                 const creator = t.created_by ? userMap.get(t.created_by) : null;
                 const lastMessageId =
                     lastMessageIdByTicket.get(t.id) ?? null;
@@ -381,6 +386,10 @@ export function useAdminActiveTicketsSidebar(
                     id: t.id,
                     title: `${projectName} - ${t.id.slice(0, 8)}`,
                     subtitle,
+                    subject: t.title?.trim() || firstMsg.trim() || "-",
+                    projectName,
+                    shortId: t.id.slice(0, 8),
+                    createdAt: t.created_at,
                     date: formatDate(t.created_at),
                     avatarUrl: creator?.avatar_url ?? null,
                     avatarInitial: creator?.name?.[0]?.toUpperCase() ?? "?",
@@ -437,6 +446,9 @@ export function useHelperTickets(helperId: string, projectId?: string) {
             if (projectId) {
                 ticketsQuery = ticketsQuery.eq("project_id", projectId);
             }
+
+            // Helper/admin list: never show abandoned guest tickets.
+            ticketsQuery = excludeAbandonedGuestTickets(ticketsQuery);
 
             const { data: ticketsData, error: ticketsError } =
                 await ticketsQuery;

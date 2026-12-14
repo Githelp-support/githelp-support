@@ -8,7 +8,10 @@ import { useProject, useProjectBySlug, useProjectBranding } from "@/hooks/usePro
 import { useCreatePendingRequest } from "@/hooks/usePendingRequests"
 import { useOnboardingStatus, useCompleteOnboarding } from "@/hooks/useOnboardingStatus"
 import { supabase } from "@/lib/supabase/client"
-import { Loader2, CheckCircle, LogIn, Users } from "lucide-react"
+import { hasSignedInSession } from "@/lib/supabase/auth-state"
+import { Loader2 } from "lucide-react"
+import { Loader } from "@/components/ui/loader"
+import { Icon } from "@/components/ui/icon"
 import { toast } from "sonner"
 import Image from "next/image"
 import Link from "next/link"
@@ -42,13 +45,13 @@ export default function ProjectLandingPage() {
     useEffect(() => {
         const checkAuth = async () => {
             const { data: { session } } = await supabase.auth.getSession()
-            setIsAuthenticated(!!session?.user)
+            setIsAuthenticated(hasSignedInSession(session))
             setIsCheckingAuth(false)
         }
         checkAuth()
 
         const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-            setIsAuthenticated(!!session?.user)
+            setIsAuthenticated(hasSignedInSession(session))
         })
 
         return () => subscription.unsubscribe()
@@ -107,8 +110,8 @@ export default function ProjectLandingPage() {
 
     if (isCheckingAuth || projectLoading) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-muted/50">
-                <Loader2 className="w-8 h-8 animate-spin text-brand-primary" />
+            <div className="min-h-screen flex items-center justify-center bg-muted/50" role="status" aria-busy="true">
+                <Loader />
             </div>
         )
     }
@@ -143,19 +146,19 @@ export default function ProjectLandingPage() {
                 <div className="bg-card rounded-lg shadow-sm border border-border p-8 mb-8">
                     <div className="flex items-center gap-6 mb-6">
                         <div className="relative">
-                            <div className="w-24 h-24 bg-card rounded-lg shadow-sm flex items-center justify-center overflow-hidden">
+                            <div className="w-[82px] h-[82px] bg-card rounded-lg shadow-sm flex items-center justify-center overflow-hidden">
                                 {projectLogo ? (
                                     <Image
                                         src={projectLogo}
                                         alt={`${projectName} logo`}
-                                        width={96}
-                                        height={96}
+                                        width={82}
+                                        height={82}
                                         className="object-cover"
                                     />
                                 ) : (
-                                    <Avatar className="w-24 h-24">
+                                    <Avatar className="w-[82px] h-[82px]">
                                         <AvatarFallback
-                                            className={cn("text-white text-3xl", !branding?.primary_color && "bg-[#3c2ec5]")}
+                                            className={cn("text-brand-foreground text-[26px]", !branding?.primary_color && "bg-brand-primary")}
                                             style={branding?.primary_color ? { backgroundColor: branding.primary_color } : undefined}
                                         >
                                             {projectName?.[0]?.toUpperCase() || "?"}
@@ -165,10 +168,7 @@ export default function ProjectLandingPage() {
                             </div>
                         </div>
                         <div className="flex-1">
-                            <h1 className="text-3xl font-semibold text-foreground mb-2">{projectName}</h1>
-                            <p className="text-muted-foreground">
-                                Request to become a helper for this project
-                            </p>
+                            <h1 className="text-2xl font-medium text-foreground">{projectName}</h1>
                         </div>
                     </div>
 
@@ -177,8 +177,8 @@ export default function ProjectLandingPage() {
                         {hasRequested ? (
                             <div className="bg-muted/50 rounded-lg p-6 border border-border">
                                 <div className="flex items-center gap-3 mb-2">
-                                    <CheckCircle className="w-6 h-6 text-green-600" />
-                                    <h3 className="font-semibold text-lg text-foreground">Request submitted</h3>
+                                    <Icon name="fi-rr-check-circle" className="[--icon-size:19px] text-green-600" />
+                                    <h3 className="font-subtitle text-lg text-foreground">Request submitted</h3>
                                 </div>
                                 <p className="text-sm text-muted-foreground">
                                     Your request to become a helper has been submitted. The project admin will review your request and notify you once a decision has been made.
@@ -186,7 +186,7 @@ export default function ProjectLandingPage() {
                             </div>
                         ) : (
                             <div>
-                                <h3 className="font-semibold text-lg text-foreground mb-4">Become a helper</h3>
+                                <h3 className="font-subtitle text-lg text-foreground mb-4">Become a helper</h3>
                                 <p className="text-sm text-muted-foreground mb-6">
                                     Request to become a helper for {projectName}. Once approved by a project admin, you&apos;ll be able to help with support tickets.
                                 </p>
@@ -194,7 +194,7 @@ export default function ProjectLandingPage() {
                                     <Button
                                         onClick={handleRequestHelper}
                                         disabled={createRequest.isPending}
-                                        className="bg-[#554abf] hover:bg-[#4a3fa3] text-white"
+                                        variant="brand"
                                     >
                                         {createRequest.isPending ? (
                                             <>
@@ -203,7 +203,7 @@ export default function ProjectLandingPage() {
                                             </>
                                         ) : (
                                             <>
-                                                <Users className="w-4 h-4" />
+                                                <Icon name="fi-rr-user-add" />
                                                 Request to become a helper
                                             </>
                                         )}
@@ -214,8 +214,8 @@ export default function ProjectLandingPage() {
                                             You need to sign in to request helper status.
                                         </p>
                                         <Link href={`/auth/signin?redirect=${encodeURIComponent(`/projects/${projectId}`)}`}>
-                                            <Button className="bg-[#554abf] hover:bg-[#4a3fa3] text-white">
-                                                <LogIn className="w-4 h-4" />
+                                            <Button variant="brand">
+                                                <Icon name="fi-rr-sign-in-alt" />
                                                 Sign in to continue
                                             </Button>
                                         </Link>
@@ -228,12 +228,12 @@ export default function ProjectLandingPage() {
 
                 {/* Support Link */}
                 <div className="bg-card rounded-lg shadow-sm border border-border p-8">
-                    <h3 className="font-semibold text-lg text-foreground mb-4">Need support?</h3>
+                    <h3 className="font-subtitle text-lg text-foreground mb-4">Need support?</h3>
                     <p className="text-sm text-muted-foreground mb-4">
                         If you&apos;re looking for help with this project, visit the support page.
                     </p>
                     <Link href={`/support?project=${projectId}`}>
-                        <Button variant="outline" className="border-[#554abf] text-[#554abf] hover:bg-[#554abf] hover:text-white">
+                        <Button variant="outline" className="border-brand-primary text-brand-primary hover:bg-brand-primary hover:text-brand-foreground">
                             Visit support page
                         </Button>
                     </Link>
