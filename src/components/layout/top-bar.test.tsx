@@ -2,6 +2,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 import { render, screen } from "@testing-library/react"
 
 const usePathname = vi.fn()
+// The notifications panel can enter a project (approved helper applications).
+vi.mock("@/hooks/useEnterProject", () => ({ useEnterProject: () => vi.fn() }))
+vi.mock("@/hooks/useUnlisted", () => ({ refreshMembership: vi.fn() }))
 vi.mock("next/navigation", () => ({
   usePathname: () => usePathname(),
   useRouter: () => ({ push: vi.fn() }),

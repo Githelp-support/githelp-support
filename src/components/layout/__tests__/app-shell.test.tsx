@@ -2,6 +2,14 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 import { render, screen } from "@testing-library/react"
 
 const usePathname = vi.fn()
+// The notifications panel can enter a project (approved helper applications).
+vi.mock("@tanstack/react-query", async (original) => ({
+  ...(await original<typeof import("@tanstack/react-query")>()),
+  useQueryClient: () => ({}),
+}))
+vi.mock("@/hooks/useEnterProject", () => ({ useEnterProject: () => vi.fn() }))
+vi.mock("@/hooks/useUnlisted", () => ({ refreshMembership: vi.fn() }))
+vi.mock("@/hooks/useStaff", () => ({ useIsStaff: () => false }))
 vi.mock("next/navigation", () => ({
   usePathname: () => usePathname(),
   useSearchParams: () => new URLSearchParams(),
@@ -58,6 +66,11 @@ describe("isShellRoute", () => {
       "/",
       "/helpers",
       "/helpers/abc",
+      "/staff",
+      "/settings/agents",
+      "/user/settings/api",
+      "/user/requests",
+      "/user/applications",
       "/tickets",
       "/slas",
       "/slas/abc",

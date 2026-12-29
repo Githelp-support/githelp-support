@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button"
 import { Icon } from "@/components/ui/icon"
 import { ILLUSTRATIVE_BUTTON_TOOLTIP } from "@/lib/constants"
+import { type AgentPricing, agentUsageTerms, isUsagePriced } from "@/lib/agent-pricing"
 import { formatDuration } from "@/lib/format"
 import { RATES_NOT_CONFIGURED, type TicketRates } from "@/lib/ticket-pricing"
 
@@ -16,11 +17,13 @@ interface RatesAndDetailsContentProps {
   avgResponseSeconds: number | null | undefined
   avgResponseLoading: boolean
   /** The project's enabled AI agents (get_project_public_agents); hidden when empty. */
-  agents?: Array<{ id: string; name: string; description: string | null; price_per_answer_smallest_unit: number }>
+  agents?: Array<AgentPricing & { id: string; name: string; description: string | null }>
 }
 
-function formatAgentPrice(cents: number): string {
-  return cents <= 0 ? "Free" : `$${(cents / 100).toFixed(2)}`
+function formatAgentPrice(agent: AgentPricing): string {
+  const cents = agent.price_per_answer_smallest_unit
+  if (cents <= 0) return "Free"
+  return `${isUsagePriced(agent) ? "Up to " : ""}$${(cents / 100).toFixed(2)}`
 }
 
 /**
@@ -108,12 +111,14 @@ export function RatesAndDetailsContent({
                   <div className="flex items-baseline justify-between gap-3 mb-2">
                     <h4 className="text-sm font-semibold text-text-secondary">{agent.name}</h4>
                     <span className="text-lg font-semibold text-support-header whitespace-nowrap tabular-nums">
-                      {formatAgentPrice(agent.price_per_answer_smallest_unit)}
+                      {formatAgentPrice(agent)}
                     </span>
                   </div>
                   {agent.description && <p className="text-sm text-text-tertiary mb-2">{agent.description}</p>}
                   <p className="text-sm text-text-tertiary">
-                    {agent.price_per_answer_smallest_unit > 0
+                    {isUsagePriced(agent)
+                      ? `Priced by the tokens it uses: ${agentUsageTerms(agent)}. You only pay if you accept its answer. If it can't help, the ticket goes to a human helper.`
+                      : agent.price_per_answer_smallest_unit > 0
                       ? "Per accepted answer - you only pay if you accept it. If it can't help, the ticket goes to a human helper."
                       : "Free AI answers. If it can't help, the ticket goes to a human helper."}
                   </p>

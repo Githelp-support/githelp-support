@@ -154,6 +154,8 @@ export function useMySupportRequests(enabled = true) {
       )).requests,
     enabled,
     retry: false,
+    // Decided by others (staff, maintainers): don't sit on the app-wide long cache.
+    staleTime: 30_000,
   })
 }
 
@@ -161,6 +163,7 @@ export function useMySupportRequests(enabled = true) {
 
 export interface HelperApplication {
   id: string
+  project_id: string
   repo: string
   status: "pending" | "approved" | "rejected" | string
   created_at: string
@@ -194,6 +197,8 @@ export function useMyHelperApplications(enabled = true) {
       )).applications,
     enabled,
     retry: false,
+    // Decided by others (staff, maintainers): don't sit on the app-wide long cache.
+    staleTime: 30_000,
   })
 }
 

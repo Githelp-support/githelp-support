@@ -1,10 +1,11 @@
 "use client"
 
 import { useState } from "react"
-import { Bot, CheckCircle2, Clock, UserRound } from "lucide-react"
+import { Icon } from "@/components/ui/icon"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
+import { ticketTokensLabel, type TicketAgentUsage } from "@/lib/agent-pricing"
 import { cn } from "@/lib/utils"
 import { formatUsd, useTicketCompletion } from "@/hooks/useApiAccess"
 
@@ -14,10 +15,15 @@ export interface CompletionTicket {
   status: string
   created_by: string | null
   pricing_mode?: "time" | "fixed_answer" | null
+  /** The agent's price, or the most it can cost when billed by usage. */
   fixed_price_smallest_unit?: number | null
+  /** Billed by token usage: the rates and tokens so far, and what they cost. */
+  agent_usage?: TicketAgentUsage | null
+  agent_usage_charge_smallest_unit?: number | null
   completion_proposed_by?: string | null
   completion_proposed_at?: string | null
   completion_summary?: string | null
+  time_review_requested_at?: string | null
 }
 
 type Mode = null | "decline" | "propose" | "escalate"
@@ -41,7 +47,7 @@ function Strip({
       className={cn(
         "mx-4 mb-3 flex items-start gap-3 rounded-[10px] border px-4 py-3",
         tone === "brand" && "border-brand-primary/30 bg-brand-primary/5",
-        tone === "amber" && "border-amber-300 bg-amber-50",
+        tone === "amber" && "border-status-warning-text/40 bg-status-warning-bg",
         tone === "muted" && "border-border bg-muted/40",
         className,
       )}
@@ -81,7 +87,9 @@ export function CompletionBanner({
   currentUserId,
   role,
   paymentStatus,
+  chargedSmallestUnit,
   canPropose = true,
+  pendingTimeEntries = 0,
   className,
 }: {
   ticket: CompletionTicket
@@ -89,12 +97,20 @@ export function CompletionBanner({
   role: "customer" | "helper"
   /** useTicketPaymentStatus().status — gates accepting a paid agent answer. */
   paymentStatus?: string | null
+  /** useTicketPaymentStatus().capturedAmountSmallestUnit — weekly charges so far. */
+  chargedSmallestUnit?: number | null
   /**
    * Helper view: whether this person takes part in the handshake (the
    * claiming helper or a project admin). Others only watch — the server
    * refuses them with not_a_party_to_this_ticket.
    */
   canPropose?: boolean
+  /**
+   * Logged time the customer hasn't confirmed yet. The server refuses to
+   * complete the ticket while there is any, and the customer is only asked
+   * about it once the helper sends the summary (time_review_requested_at).
+   */
+  pendingTimeEntries?: number
   className?: string
 }) {
   const completion = useTicketCompletion()
@@ -107,7 +123,11 @@ export function CompletionBanner({
   // On agent tickets only the claiming agent (via the API) speaks for the
   // helper side; human helpers and admins just watch.
   if (role === "helper" && fixed) return null
-  const price = formatUsd(ticket.fixed_price_smallest_unit)
+  const usage = fixed ? ticket.agent_usage ?? null : null
+  const maxPrice = formatUsd(ticket.fixed_price_smallest_unit)
+  // The server refuses if the amount went up since this was rendered.
+  const shownCharge = usage ? { max_charge_smallest_unit: ticket.agent_usage_charge_smallest_unit ?? 0 } : {}
+  const price = usage ? formatUsd(ticket.agent_usage_charge_smallest_unit) : maxPrice
   const paidAgentAnswer = fixed && (ticket.fixed_price_smallest_unit ?? 0) > 0
   // The server refuses to complete a ticket whose payment isn't secured
   // (payment_not_authorized); mirror that so Accept isn't a dead end.
@@ -119,16 +139,22 @@ export function CompletionBanner({
   const holdMissing =
     paymentStatus != null &&
     !(fixed && !paidAgentAnswer) &&
-    !PAYMENT_OK.includes(paymentStatus)
+    !PAYMENT_OK.includes(paymentStatus) &&
+    // A weekly hold released unused after earlier charges: usually nothing more
+    // is owed, and the server refuses if something is.
+    !(paymentStatus === "cancelled" && (chargedSmallestUnit ?? 0) > 0)
   const proposerSide = ticket.completion_proposed_by
     ? ticket.completion_proposed_by === ticket.created_by
       ? "customer"
       : "helper"
     : null
+  const timePending = !fixed && pendingTimeEntries > 0
+  const summarySent = !!ticket.time_review_requested_at
   // Only a helper's/agent's proposal is auto-accepted (the customer stays
-  // silent), and only once payment is secured — otherwise the server skips it.
+  // silent), and only once payment is secured and logged time is
+  // confirmed — otherwise the server skips it.
   const autoAcceptOn =
-    proposerSide === "helper" && !holdMissing ? completionAutoAcceptDate(ticket.completion_proposed_at) : null
+    proposerSide === "helper" && !holdMissing && !timePending ? completionAutoAcceptDate(ticket.completion_proposed_at) : null
 
   const run = async (input: Parameters<typeof completion.mutateAsync>[0], success: string) => {
     try {
@@ -164,7 +190,7 @@ export function CompletionBanner({
         onChange={(e) => setText(e.target.value)}
         placeholder={opts.placeholder}
         rows={2}
-        className="bg-white"
+        className="bg-background"
       />
       <div className="flex gap-2">
         <Button
@@ -224,7 +250,7 @@ export function CompletionBanner({
     return (
       <Strip
         tone="amber"
-        icon={<CheckCircle2 className="h-4 w-4 text-amber-700" />}
+        icon={<Icon name="fi-rr-check-circle" className="text-status-warning-text" />}
         className={className}
       >
         <p className="font-medium">{who} says this ticket is resolved.</p>
@@ -243,9 +269,17 @@ export function CompletionBanner({
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Button
               size="sm"
-              disabled={completion.isPending || (role === "customer" && holdMissing)}
-              title={role === "customer" && holdMissing ? "Add a payment method first" : undefined}
-              onClick={() => run({ action: "respond", ticket_id: ticket.id, accept: true }, "Ticket completed")}
+              disabled={completion.isPending || (role === "customer" && (holdMissing || timePending))}
+              title={
+                role !== "customer"
+                  ? undefined
+                  : holdMissing
+                    ? "Add a payment method first"
+                    : timePending
+                      ? "The logged time has to be confirmed first"
+                      : undefined
+              }
+              onClick={() => run({ action: "respond", ticket_id: ticket.id, accept: true, ...shownCharge }, "Ticket completed")}
               className="cursor-pointer"
             >
               {role === "customer" && paidAgentAnswer
@@ -263,9 +297,21 @@ export function CompletionBanner({
             </Button>
           </div>
         )}
+        {role === "customer" && usage && mode !== "decline" && (
+          <p className="mt-1 text-xs text-muted-foreground" data-testid="usage-notice">
+            {ticketTokensLabel(usage)} used, reported by the agent. The amount is fixed while you decide.
+          </p>
+        )}
         {role === "customer" && autoAcceptOn && mode !== "decline" && (
           <p className="mt-1 text-xs text-muted-foreground" data-testid="auto-accept-notice">
             If you don&apos;t respond, this is accepted automatically on {autoAcceptOn}.
+          </p>
+        )}
+        {role === "customer" && timePending && mode !== "decline" && (
+          <p className="mt-1 text-xs text-muted-foreground" data-testid="time-pending-notice">
+            {summarySent
+              ? "Confirm the logged time in the chat first; then you can accept."
+              : "Your helper still has to send you the logged time to confirm; then you can accept."}
           </p>
         )}
         {role === "customer" && holdMissing && mode !== "decline" && (
@@ -282,11 +328,18 @@ export function CompletionBanner({
   if (proposerSide === role) {
     if (role === "customer" && !fixed) return null // covered by the End session request banner
     return (
-      <Strip tone="brand" icon={<Clock className="h-4 w-4 text-brand-primary" />} className={className}>
+      <Strip tone="brand" icon={<Icon name="fi-rr-clock" className="text-brand-primary" />} className={className}>
         <p className="font-medium">
           Waiting for {role === "customer" ? "the AI agent" : "the customer"} to confirm the ticket is resolved.
         </p>
         <p className="text-muted-foreground">You can keep writing in the chat meanwhile.</p>
+        {role === "helper" && timePending && (
+          <p className="text-xs text-status-warning-text" data-testid="time-pending-notice">
+            {summarySent
+              ? "The customer has to confirm the logged time before they can accept."
+              : "Send the logged-time summary from End ticket: the customer can't accept until they have confirmed it."}
+          </p>
+        )}
         {role === "helper" && autoAcceptOn && (
           <p className="text-xs text-muted-foreground" data-testid="auto-accept-notice">
             Auto-accepted on {autoAcceptOn} if the customer doesn&apos;t respond.
@@ -315,11 +368,13 @@ export function CompletionBanner({
   if (role === "customer") {
     if (!fixed) return null // customers use End session on time-based tickets
     return (
-      <Strip tone="muted" icon={<Bot className="h-4 w-4 text-muted-foreground" />} className={className}>
+      <Strip tone="muted" icon={<Icon name="fi-rr-robot" className="text-muted-foreground" />} className={className}>
         <p className="font-medium">The project&apos;s AI agent is answering this ticket.</p>
         <p className="text-muted-foreground">
           {paidAgentAnswer
-            ? `You pay ${price} only if you accept its answer.`
+            ? usage
+              ? `${price} so far${usage.reports > 0 ? ` for ${ticketTokensLabel(usage)}` : ""} — it bills by usage (minimum ${formatUsd(usage.min_charge)}, at most ${maxPrice}), and you only pay if you accept its answer.`
+              : `You pay ${price} only if you accept its answer.`
             : "Its answers are free."}
         </p>
         {mode === "propose" ? (
@@ -328,7 +383,7 @@ export function CompletionBanner({
             submitLabel: "Mark as resolved",
             onSubmit: (summary) =>
               run(
-                { action: "propose", ticket_id: ticket.id, summary: summary || undefined },
+                { action: "propose", ticket_id: ticket.id, summary: summary || undefined, ...shownCharge },
                 "Sent — the agent will confirm",
               ),
           })
@@ -352,7 +407,7 @@ export function CompletionBanner({
               disabled={completion.isPending}
               className="cursor-pointer"
             >
-              <UserRound className="h-3.5 w-3.5 mr-1" />
+              <Icon name="fi-rr-user" size={3.5} className="mr-1" />
               Ask for a human instead
             </Button>
           </div>
@@ -361,12 +416,22 @@ export function CompletionBanner({
     )
   }
 
+  // The server refuses a proposal while logged time was never sent for
+  // confirmation (time_review_not_requested): point to the summary instead.
+  if (timePending && !summarySent) {
+    return (
+      <p className={cn("mx-4 mb-2 text-right text-xs text-muted-foreground", className)} data-testid="send-summary-first">
+        To ask the customer to confirm it&apos;s resolved, first send them the logged-time summary from End ticket.
+      </p>
+    )
+  }
+
   return mode === "propose" ? (
-    <Strip tone="muted" icon={<CheckCircle2 className="h-4 w-4 text-muted-foreground" />} className={className}>
+    <Strip tone="muted" icon={<Icon name="fi-rr-check-circle" className="text-muted-foreground" />} className={className}>
       <p className="font-medium">Propose that this ticket is resolved</p>
       <p className="text-muted-foreground">
         The customer confirms before the ticket is completed and charged
-        {fixed ? "." : " (logged time they have not reviewed yet must be reviewed first)."}
+        {fixed ? "." : " (they confirm the logged time first)."}
       </p>
       {inlineForm({
         placeholder: "Short summary of the fix (optional)",
@@ -386,7 +451,7 @@ export function CompletionBanner({
         onClick={() => setMode("propose")}
         className="cursor-pointer text-muted-foreground"
       >
-        <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+        <Icon name="fi-rr-check-circle" size={3.5} className="mr-1" />
         Ask customer to confirm it&apos;s resolved
       </Button>
     </div>

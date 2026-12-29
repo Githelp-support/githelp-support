@@ -77,6 +77,8 @@ export function useOutreachQueue(status?: string) {
     queryKey: ["staff-outreach", status ?? "all"],
     queryFn: async () => (await staff<{ items: OutreachItem[] }>("list_outreach", status ? { status } : {})).items,
     retry: false,
+    // A shared work queue: other staff change it too.
+    staleTime: 30_000,
   })
 }
 
@@ -134,6 +136,8 @@ export function useHelperApplications(status?: string) {
     queryKey: ["staff-applications", status ?? "all"],
     queryFn: async () => (await staff<{ items: StaffApplication[] }>("list_applications", status ? { status } : {})).items,
     retry: false,
+    // A shared work queue: other staff change it too.
+    staleTime: 30_000,
   })
 }
 
@@ -163,6 +167,8 @@ export function useUnclaimedProjects() {
     queryKey: ["staff-unclaimed"],
     queryFn: async () => (await staff<{ items: UnclaimedProject[] }>("list_unclaimed")).items,
     retry: false,
+    // A shared work queue: other staff change it too.
+    staleTime: 30_000,
   })
 }
 

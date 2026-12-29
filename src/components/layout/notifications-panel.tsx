@@ -4,6 +4,7 @@ import { safeInternalPath } from "@/lib/safe-redirect"
 import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
+import { useEnterProject } from "@/hooks/useEnterProject"
 import { refreshMembership } from "@/hooks/useUnlisted"
 import { useEffect, useState, useSyncExternalStore } from "react"
 import type { RefObject } from "react"
@@ -82,6 +83,7 @@ export function NotificationsPanel({
 }: NotificationsPanelProps) {
   const router = useRouter()
   const queryClient = useQueryClient()
+  const enterProject = useEnterProject()
   // false during SSR and hydration, true afterwards (the panel portals into document.body)
   const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false)
   const [position, setPosition] = useState<{ top: number; right?: number; left?: number }>(DEFAULT_POSITION)
@@ -129,6 +131,7 @@ export function NotificationsPanel({
     // cached "not a member" state or the tickets page sends them to onboarding.
     if (notificationType(notification) === "HELPER_APPLICATION_APPROVED") {
       await refreshMembership(queryClient)
+      if (notification.project_id) await enterProject(notification.project_id, "helper")
     }
     if (notification.route) {
       if (notificationType(notification) === "HELPER_REQUEST") {

@@ -1438,6 +1438,8 @@ export default function TicketDetailPage() {
                 currentUserId={currentUser?.id}
                 role="helper"
                 paymentStatus={paymentGate.status}
+                chargedSmallestUnit={paymentGate.capturedAmountSmallestUnit}
+                pendingTimeEntries={pendingReviewCount}
                 // Only the claiming helper or a project admin takes part in the
                 // handshake (the server refuses anyone else).
                 canPropose={
@@ -1451,7 +1453,7 @@ export default function TicketDetailPage() {
             {isFixedAnswer && !isTicketEnded && (
               <div className="mx-4 mb-2 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs text-muted-foreground">
-                  The project&apos;s AI agent is answering this ticket at a fixed price. It is completed when the
+                  The project&apos;s AI agent is answering this ticket{ticket?.agent_usage ? " and bills by token usage" : " at a fixed price"}. It is completed when the
                   customer accepts the answer, so End session is not available here.
                 </p>
                 {isAdmin && (
@@ -1463,7 +1465,7 @@ export default function TicketDetailPage() {
                     onClick={async () => {
                       if (
                         !window.confirm(
-                          "Take this ticket over from the AI agent? You become the helper on it and continue the conversation; the agent stops answering, its fixed-price hold is released and the ticket switches to normal time-based billing.",
+                          "Take this ticket over from the AI agent? You become the helper on it and continue the conversation; the agent stops answering, its payment hold is released and the ticket switches to normal time-based billing.",
                         )
                       ) return
                       try {

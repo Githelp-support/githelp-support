@@ -4,6 +4,7 @@ import { useMemo, useState } from "react"
 import { safeInternalPath } from "@/lib/safe-redirect"
 import { useRouter } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
+import { useEnterProject } from "@/hooks/useEnterProject"
 import { refreshMembership } from "@/hooks/useUnlisted"
 import { Icon } from "@/components/ui/icon"
 import { Button } from "@/components/ui/button"
@@ -30,6 +31,7 @@ type Filter = "all" | "unread"
 export default function NotificationsPage() {
   const router = useRouter()
   const queryClient = useQueryClient()
+  const enterProject = useEnterProject()
   const { data: notifications = [], isLoading, isError, refetch } = useNotifications()
   const markNotificationRead = useMarkNotificationRead()
   const markAllRead = useMarkAllNotificationsRead()
@@ -55,6 +57,7 @@ export default function NotificationsPage() {
     }
     if (notificationType(notification) === "HELPER_APPLICATION_APPROVED") {
       await refreshMembership(queryClient)
+      if (notification.project_id) await enterProject(notification.project_id, "helper")
     }
     if (notification.route) {
       if (notificationType(notification) === "HELPER_REQUEST") {

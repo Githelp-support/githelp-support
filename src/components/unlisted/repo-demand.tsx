@@ -32,7 +32,7 @@ import { useEnterProject } from "@/hooks/useEnterProject"
 type Panel = "help" | "claim" | "helper" | null
 
 function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <div className={`bg-white rounded-lg p-6 mb-6 ${className}`}>{children}</div>
+  return <div className={`bg-card rounded-lg p-6 mb-6 ${className}`}>{children}</div>
 }
 
 /** "$10 to start, then $1.50/min (first hour) and $1.00/min after" from the unclaimed-project defaults. */
@@ -134,7 +134,7 @@ export function RepoDemand({ owner, repo }: { owner: string; repo: string }) {
       {panel === "helper" && <HelperApplyForm repo={fullName} />}
 
       <Card>
-        <h2 className="text-base font-semibold text-foreground mb-2">How it works</h2>
+        <h2 className="text-base font-subtitle text-foreground mb-2">How it works</h2>
         <ul className="list-disc pl-5 text-sm text-muted-foreground space-y-1">
           <li>Describe your problem. Vetted independent helpers can pick it up right away (if you allow it), and the maintainers are invited to join.</li>
           <li>Helpers are clearly marked as independent — they are not the project&apos;s maintainers.</li>
@@ -155,7 +155,7 @@ export function RepoDemand({ owner, repo }: { owner: string; repo: string }) {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-[#f7f9ff]">
+    <div className="min-h-screen bg-page-muted">
       <div className="max-w-3xl mx-auto py-10 px-4 sm:px-6">
         <div className="flex items-center gap-3 mb-8">
           <Link href="/" aria-label="GitHelp home">
@@ -259,7 +259,7 @@ function HelpRequestForm({ repo, pricing }: { repo: string; pricing: string | nu
   return (
     <Card>
       <form onSubmit={submit} className="space-y-4" aria-label="Get help">
-        <h2 className="text-base font-semibold text-foreground">Get help with {repo}</h2>
+        <h2 className="text-base font-subtitle text-foreground">Get help with {repo}</h2>
         <div className="space-y-1">
           <Label htmlFor="help-title">What&apos;s the problem?</Label>
           <Input id="help-title" value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Build fails after upgrading to 3.2" />
@@ -362,13 +362,13 @@ function ClaimPanel({ repo }: { repo: string }) {
 
   return (
     <Card>
-      <h2 className="text-base font-semibold text-foreground">Claim {repo}</h2>
+      <h2 className="text-base font-subtitle text-foreground">Claim {repo}</h2>
       <p className="text-sm text-muted-foreground mt-1">
         We verify with GitHub that you have admin or maintain access to the repository. Claiming gives you the
         project with its open tickets, requests and helpers; you can then set your own prices, invite your team or
         attach an AI agent.
       </p>
-      {error && <p className="text-sm text-red-700 mt-3" role="alert">{error}</p>}
+      {error && <p className="text-sm text-destructive mt-3" role="alert">{error}</p>}
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button className="cursor-pointer" variant="lavender" onClick={() => void run()} disabled={claim.isPending}>
           {claim.isPending ? "Verifying…" : "Verify with GitHub and claim"}
@@ -437,7 +437,7 @@ function HelperApplyForm({ repo }: { repo: string }) {
   return (
     <Card>
       <form onSubmit={submit} className="space-y-4" aria-label="Apply as helper">
-        <h2 className="text-base font-semibold text-foreground">Become an independent helper for {repo}</h2>
+        <h2 className="text-base font-subtitle text-foreground">Become an independent helper for {repo}</h2>
         <p className="text-sm text-muted-foreground">
           Independent helpers answer tickets for this project until its maintainers join, at GitHelp&apos;s standard
           rates. You&apos;re shown as an independent helper, not a maintainer. GitHelp staff review your GitHub

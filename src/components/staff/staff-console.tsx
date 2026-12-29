@@ -18,8 +18,8 @@ export function StaffConsole() {
   if (isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>
   if (error) {
     return (
-      <div className="bg-white rounded-lg p-6" data-testid="staff-denied">
-        <h2 className="text-base font-semibold text-foreground">Staff only</h2>
+      <div className="bg-card rounded-lg p-6" data-testid="staff-denied">
+        <h2 className="text-base font-subtitle text-foreground">Staff only</h2>
         <p className="text-sm text-muted-foreground mt-1">
           {isNotStaffError(error)
             ? "This area is for GitHelp staff."
@@ -30,8 +30,8 @@ export function StaffConsole() {
   }
   if (!overview) {
     return (
-      <div className="bg-white rounded-lg p-6" data-testid="staff-denied">
-        <h2 className="text-base font-semibold text-foreground">Staff only</h2>
+      <div className="bg-card rounded-lg p-6" data-testid="staff-denied">
+        <h2 className="text-base font-subtitle text-foreground">Staff only</h2>
         <p className="text-sm text-muted-foreground mt-1">This area is for GitHelp staff.</p>
       </div>
     )

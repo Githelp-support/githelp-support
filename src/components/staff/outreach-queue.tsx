@@ -1,5 +1,6 @@
 "use client"
 
+import { formatDate } from "@/lib/format"
 import { useState } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -35,7 +36,7 @@ export function OutreachQueue() {
         ))}
       </div>
       {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
-      {error && <p className="text-sm text-red-700">{error instanceof Error ? error.message : "Could not load the queue"}</p>}
+      {error && <p className="text-sm text-destructive">{error instanceof Error ? error.message : "Could not load the queue"}</p>}
       {!isLoading && !error && items.length === 0 && <p className="text-sm text-muted-foreground">Nothing here.</p>}
       <div className="space-y-3">
         {items.map((item) => (
@@ -48,7 +49,7 @@ export function OutreachQueue() {
 
 function OutreachRow({ item, open, onToggle }: { item: OutreachItem; open: boolean; onToggle: () => void }) {
   return (
-    <div className="border border-border rounded-lg p-4 bg-white">
+    <div className="border border-border rounded-lg p-4 bg-card">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <a href={demandPagePath(item.repo)} target="_blank" rel="noreferrer" className="font-medium text-foreground hover:underline">
@@ -57,13 +58,13 @@ function OutreachRow({ item, open, onToggle }: { item: OutreachItem; open: boole
           <p className="text-xs text-muted-foreground">
             {item.request_count} request{item.request_count === 1 ? "" : "s"}
             {item.pledged_smallest_unit > 0 ? ` · ${formatUsd(item.pledged_smallest_unit)} pledged` : ""}
-            {" · "}queued {new Date(item.created_at).toLocaleDateString()}
-            {item.last_posted_at ? ` · last posted ${new Date(item.last_posted_at).toLocaleDateString()}` : ""}
+            {" · "}queued {formatDate(item.created_at)}
+            {item.last_posted_at ? ` · last posted ${formatDate(item.last_posted_at)}` : ""}
           </p>
           {item.posted_url && (
             <a href={item.posted_url} target="_blank" rel="noreferrer" className="text-xs underline">View post on GitHub</a>
           )}
-          {item.error && <p className="text-xs text-red-700">{item.error}</p>}
+          {item.error && <p className="text-xs text-destructive">{item.error}</p>}
         </div>
         {item.status === "pending_review" && (
           <Button size="sm" variant="outline" className="cursor-pointer" onClick={onToggle}>
@@ -83,7 +84,7 @@ function OutreachReview({ id, onDone }: { id: string; onDone: () => void }) {
     // e.g. the repository was deleted or renamed: it can still be rejected.
     return (
       <div className="mt-3 space-y-2">
-        <p className="text-sm text-red-700">
+        <p className="text-sm text-destructive">
           Could not load the preview{error instanceof Error ? `: ${error.message}` : "."}
         </p>
         <RejectControl id={id} onDone={onDone} />
@@ -158,7 +159,7 @@ function OutreachEditor({ id, preview, onDone }: { id: string; preview: Outreach
   return (
     <div className="mt-4 space-y-3 border-t border-border pt-4">
       {preview.opted_out && (
-        <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded p-2">
+        <p className="text-sm text-foreground bg-status-warning-bg border border-status-warning-text/40 rounded p-2">
           This repository opted out of GitHelp outreach. It can&apos;t be posted.
         </p>
       )}

@@ -1,5 +1,6 @@
 "use client"
 
+import { formatDate } from "@/lib/format"
 import Link from "next/link"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -18,7 +19,7 @@ export function MyRequests() {
   const withdraw = useWithdrawRequest()
 
   if (isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>
-  if (error) return <p className="text-sm text-red-700">{error instanceof Error ? error.message : "Could not load your requests"}</p>
+  if (error) return <p className="text-sm text-destructive">{error instanceof Error ? error.message : "Could not load your requests"}</p>
   if (requests.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
@@ -41,11 +42,11 @@ export function MyRequests() {
   return (
     <div className="space-y-3">
       {requests.map((r) => (
-        <div key={r.repo} className="border border-border rounded-lg p-4 bg-white flex flex-wrap items-center justify-between gap-3">
+        <div key={r.repo} className="border border-border rounded-lg p-4 bg-card flex flex-wrap items-center justify-between gap-3">
           <div>
             <Link href={demandPagePath(r.repo)} className="font-medium text-foreground hover:underline">{r.repo}</Link>
             <p className="text-xs text-muted-foreground">
-              Asked {new Date(r.created_at).toLocaleDateString()}
+              Asked {formatDate(r.created_at)}
               {r.pledge_smallest_unit ? ` · up to ${formatUsd(r.pledge_smallest_unit)}` : ""}
               {" · "}{STATUS_LABEL[r.status] ?? r.status.replace(/_/g, " ")}
             </p>

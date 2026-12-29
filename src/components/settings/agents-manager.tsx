@@ -1,13 +1,20 @@
 "use client"
 
-import { useState } from "react"
-import { Bot, ChevronDown, ChevronRight, Copy, Loader2, Plus, Send, Trash2 } from "lucide-react"
+import { useId, useState } from "react"
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
+import { EmptyState } from "@/components/ui/empty-state"
+import { ErrorState } from "@/components/ui/error-state"
+import { ListSkeleton } from "@/components/ui/skeleton"
+import { Icon } from "@/components/ui/icon"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { FormField } from "@/components/ui/form-field"
 import { Switch } from "@/components/ui/switch"
-import { ApiKeysManager } from "@/components/settings/api-keys-manager"
+import { ApiKeysManager, CopyButton } from "@/components/settings/api-keys-manager"
+import { AgentSetup } from "@/components/settings/agent-setup"
+import { AgentPricingFields } from "@/components/settings/agent-pricing-fields"
+import { agentPriceLabel, agentPricingForm, agentUsageTerms, changedPricing, parseAgentPricing } from "@/lib/agent-pricing"
 import {
   formatUsd,
   useApiWebhooks,
@@ -21,33 +28,6 @@ import {
   type ProjectAgent,
 } from "@/hooks/useApiAccess"
 
-/** Stripe can't charge less than $0.50, so an agent is free or charges at least that. */
-const MIN_PAID_PRICE_CENTS = 50
-
-function dollarsToCents(value: string): number | null {
-  const trimmed = value.trim()
-  if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) return null
-  const cents = Math.round(Number(trimmed) * 100)
-  if (cents > 0 && cents < MIN_PAID_PRICE_CENTS) return null
-  return cents
-}
-
-/** Roughly what the project receives per paid answer after Stripe's card fee (2.9% + $0.30). */
-export function netAfterStripeFees(cents: number): number {
-  if (cents <= 0) return 0
-  return Math.max(0, cents - Math.round(cents * 0.029) - 30)
-}
-
-function NetPriceHint({ price }: { price: string }) {
-  const cents = dollarsToCents(price || "0")
-  if (cents === null || cents === 0) return null
-  return (
-    <p className="text-[11px] text-muted-foreground mt-1">
-      You receive ≈ {formatUsd(netAfterStripeFees(cents))} per answer after Stripe fees.
-    </p>
-  )
-}
-
 /** "online" when the agent called GitHelp in the last 2 minutes, else how long ago. */
 export function lastSeenLabel(iso: string | null | undefined, now = Date.now()): string {
   if (!iso) return "never connected"
@@ -59,17 +39,8 @@ export function lastSeenLabel(iso: string | null | undefined, now = Date.now()):
   return `last seen ${Math.floor(hours / 24)} days ago`
 }
 
-export async function copyToClipboard(text: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-    toast.success("Copied")
-  } catch {
-    toast.error("Could not copy — select the text and copy it manually")
-  }
-}
-
 function AgentWebhooks({ agentId }: { agentId: string }) {
-  const { data: webhooks = [], isLoading } = useApiWebhooks(agentId)
+  const { data: webhooks = [], isLoading, error } = useApiWebhooks(agentId)
   const createWebhook = useCreateApiWebhook(agentId)
   const deleteWebhook = useDeleteApiWebhook(agentId)
   const testWebhook = useTestApiWebhook(agentId)
@@ -99,16 +70,10 @@ function AgentWebhooks({ agentId }: { agentId: string }) {
             Signing secret (shown once). Verify <code className="font-mono">X-Githelp-Signature: sha256=&lt;hmac&gt;</code>.
           </p>
           <div className="flex items-center gap-2">
-            <code className="text-xs font-mono bg-white border border-border rounded px-2 py-1 break-all flex-1">
+            <code className="text-xs font-mono bg-background border border-border rounded px-2 py-1 break-all flex-1">
               {secret}
             </code>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => copyToClipboard(secret)}
-            >
-              <Copy className="w-3.5 h-3.5" />
-            </Button>
+            <CopyButton value={secret} label="signing secret" />
             <Button variant="ghost" size="sm" onClick={() => setSecret(null)}>
               Done
             </Button>
@@ -117,12 +82,14 @@ function AgentWebhooks({ agentId }: { agentId: string }) {
       )}
       {isLoading ? (
         <p className="text-sm text-muted-foreground py-2">Loading webhooks…</p>
+      ) : error ? (
+        <p className="text-sm text-destructive py-2">Could not load webhooks: {error.message}</p>
       ) : webhooks.length === 0 ? (
         <p className="text-sm text-muted-foreground py-2">
           No webhook. The agent can also long-poll with the wait_for_update tool.
         </p>
       ) : (
-        <div className="divide-y divide-[rgba(0,0,0,0.06)]">
+        <div className="divide-y divide-border-subtle">
           {webhooks.map((hook) => (
             <div key={hook.id} className="flex items-center justify-between py-2 gap-3">
               <p className="text-xs text-muted-foreground truncate">
@@ -134,6 +101,7 @@ function AgentWebhooks({ agentId }: { agentId: string }) {
                 <Button
                   variant="outline"
                   size="sm"
+                  aria-label="Send a test event"
                   onClick={async () => {
                     try {
                       await testWebhook.mutateAsync(hook.id)
@@ -144,11 +112,12 @@ function AgentWebhooks({ agentId }: { agentId: string }) {
                   }}
                   disabled={testWebhook.isPending}
                 >
-                  <Send className="w-3.5 h-3.5" />
+                  <Icon name="fi-rr-paper-plane" size={3.5} />
                 </Button>
                 <Button
                   variant="ghost"
                   size="sm"
+                  aria-label="Remove webhook"
                   disabled={deleteWebhook.isPending}
                   onClick={() => {
                     if (!window.confirm("Remove this webhook? The agent stops receiving callbacks there.")) return
@@ -157,7 +126,7 @@ function AgentWebhooks({ agentId }: { agentId: string }) {
                     })
                   }}
                 >
-                  <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
+                  <Icon name="fi-rr-trash" size={3.5} className="text-muted-foreground" />
                 </Button>
               </div>
             </div>
@@ -165,22 +134,36 @@ function AgentWebhooks({ agentId }: { agentId: string }) {
         </div>
       )}
       <div className="flex gap-2 mt-2">
-        <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://your-agent.example/githelp" />
-        <Button variant="outline" size="sm" onClick={handleCreate} disabled={createWebhook.isPending}>
-          {createWebhook.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Add"}
+        <Input aria-label="Webhook URL" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://your-agent.example/githelp" />
+        <Button variant="outline" onClick={handleCreate} loading={createWebhook.isPending}>
+          Add
         </Button>
       </div>
     </div>
   )
 }
 
-function AgentRow({ agent, projectId }: { agent: ProjectAgent; projectId: string }) {
+function AgentRow({
+  agent,
+  projectId,
+  suffix,
+  newKey,
+}: {
+  agent: ProjectAgent
+  projectId: string
+  suffix: string | null
+  /** The key of an agent that was just created: start with its setup open. */
+  newKey?: string | null
+}) {
+  const id = useId()
   const updateAgent = useUpdateAgent(projectId)
   const deleteAgent = useDeleteAgent(projectId)
-  const [open, setOpen] = useState(false)
+  const justCreated = newKey !== undefined
+  const [open, setOpen] = useState(justCreated)
+  const [showSetup, setShowSetup] = useState(justCreated || !agent.last_seen_at || agent.last_check?.ok === false)
   const [name, setName] = useState(agent.name)
   const [description, setDescription] = useState(agent.description ?? "")
-  const [price, setPrice] = useState((agent.price_per_answer_smallest_unit / 100).toFixed(2))
+  const [pricing, setPricing] = useState(() => agentPricingForm(agent))
   const [maxConcurrent, setMaxConcurrent] = useState(String(agent.max_concurrent_tickets))
 
   const saveDetails = async () => {
@@ -188,11 +171,12 @@ function AgentRow({ agent, projectId }: { agent: ProjectAgent; projectId: string
       toast.error("Give the agent a name")
       return
     }
-    const cents = dollarsToCents(price)
-    if (cents === null) {
-      toast.error("Enter a price in USD of at least 0.50, e.g. 5 or 4.99 (0 for free)")
+    const parsed = parseAgentPricing(pricing)
+    if ("error" in parsed) {
+      toast.error(parsed.error)
       return
     }
+    const priceChanges = changedPricing(parsed.fields, agent)
     const concurrent = Number(maxConcurrent)
     if (!Number.isInteger(concurrent) || concurrent < 1 || concurrent > 100) {
       toast.error("Concurrent tickets must be between 1 and 100")
@@ -201,14 +185,14 @@ function AgentRow({ agent, projectId }: { agent: ProjectAgent; projectId: string
     const changes = {
       ...(name.trim() !== agent.name ? { name: name.trim() } : {}),
       ...((description.trim() || null) !== (agent.description ?? null) ? { description: description.trim() || null } : {}),
-      ...(cents !== agent.price_per_answer_smallest_unit ? { price_per_answer_smallest_unit: cents } : {}),
+      ...priceChanges,
       ...(concurrent !== agent.max_concurrent_tickets ? { max_concurrent_tickets: concurrent } : {}),
     }
     if (Object.keys(changes).length === 0) return
     try {
       await updateAgent.mutateAsync({ agentId: agent.id, ...changes })
       toast.success(
-        "price_per_answer_smallest_unit" in changes
+        Object.keys(priceChanges).length
           ? "Saved — tickets already claimed keep their price"
           : "Saved",
       )
@@ -260,17 +244,21 @@ function AgentRow({ agent, projectId }: { agent: ProjectAgent; projectId: string
   return (
     <div className="py-3">
       <div className="flex items-center justify-between gap-3">
-        <button className="flex items-center gap-2 min-w-0 text-left" onClick={() => setOpen((v) => !v)}>
-          {open ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />}
-          <Bot className="w-4 h-4 shrink-0 text-muted-foreground" />
+        <button
+          type="button"
+          aria-expanded={open}
+          className="flex items-center gap-2 min-w-0 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40" onClick={() => setOpen((v) => !v)}>
+          {open ? <Icon name="fi-rr-angle-small-down" className="shrink-0" /> : <Icon name="fi-rr-angle-small-right" className="shrink-0" />}
+          <Icon name="fi-rr-robot" className="shrink-0 text-muted-foreground" />
           <div className="min-w-0">
             <p className="text-sm font-medium text-foreground truncate">{agent.name}</p>
             <p className="text-xs text-muted-foreground truncate">
-              {agent.price_per_answer_smallest_unit === 0
-                ? "Free"
-                : `${formatUsd(agent.price_per_answer_smallest_unit)} per accepted answer`}{" "}
+              {agentPriceLabel(agent)}{" "}
               · up to {agent.max_concurrent_tickets} tickets at once
             </p>
+            {agentUsageTerms(agent) && (
+              <p className="text-xs text-muted-foreground truncate">{agentUsageTerms(agent)}</p>
+            )}
             <p className="text-xs text-muted-foreground truncate">
               <span className={lastSeenLabel(agent.last_seen_at) === "online" ? "text-status-success-text" : undefined}>
                 {lastSeenLabel(agent.last_seen_at)}
@@ -279,6 +267,7 @@ function AgentRow({ agent, projectId }: { agent: ProjectAgent; projectId: string
               {agent.open_tickets ?? 0} open · {agent.accepted_count ?? 0} accepted answers ·{" "}
               {formatUsd(agent.revenue_smallest_unit ?? 0)} earned (before fees)
             </p>
+            {agent.last_check?.ok === false && <p className="text-xs text-destructive">Setup problem, open to see it</p>}
           </div>
         </button>
         <div className="flex items-center gap-2 shrink-0">
@@ -288,49 +277,53 @@ function AgentRow({ agent, projectId }: { agent: ProjectAgent; projectId: string
             aria-label={agent.enabled ? "Disable agent" : "Enable agent"}
             onCheckedChange={handleToggle}
           />
-          <Button variant="ghost" size="sm" onClick={handleDelete} disabled={deleteAgent.isPending}>
-            <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
+          <Button variant="ghost" size="sm" onClick={handleDelete} disabled={deleteAgent.isPending} aria-label={`Delete ${agent.name}`}>
+            <Icon name="fi-rr-trash" size={3.5} className="text-muted-foreground" />
           </Button>
         </div>
       </div>
 
       {open && (
-        <div className="mt-3 ml-6 space-y-5">
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label className="text-xs mb-1 block">Name</Label>
-                <Input value={name} onChange={(e) => setName(e.target.value)} />
-              </div>
-              <div>
-                <Label className="text-xs mb-1 block">Price per accepted answer (USD)</Label>
-                <Input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" />
-                <NetPriceHint price={price} />
-              </div>
+        <div className="mt-3 ml-6 divide-y divide-border-subtle *:py-5 *:first:pt-0">
+          <div>
+            <div className="flex items-center justify-between gap-3 mb-2">
+              <p className="text-ui font-semibold text-foreground">Setup</p>
+              <Button variant="ghost" size="sm" onClick={() => setShowSetup((v) => !v)} aria-expanded={showSetup}>
+                {showSetup ? "Hide" : "Show steps"}
+              </Button>
             </div>
-            <div>
-              <Label className="text-xs mb-1 block">Description (shown to customers)</Label>
-              <Input value={description} onChange={(e) => setDescription(e.target.value)} />
+            {/* Hidden, not removed: a new key can't be shown again. */}
+            <div hidden={!showSetup}>
+              <AgentSetup agent={agent} suffix={suffix} initialKey={newKey} />
             </div>
+          </div>
+          <div className="space-y-5">
+            <p className="text-ui font-semibold text-foreground">Details</p>
+            <FormField label="Name" id={`${id}-name`}>
+              <Input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} />
+            </FormField>
+            <AgentPricingFields form={pricing} onChange={setPricing} />
+            <FormField label="Description (shown to customers)" id={`${id}-description`}>
+              <Input id={`${id}-description`} value={description} onChange={(e) => setDescription(e.target.value)} />
+            </FormField>
             <div className="flex items-end gap-3">
-              <div className="max-w-[12rem]">
-                <Label className="text-xs mb-1 block">Max tickets at once</Label>
-                <Input value={maxConcurrent} onChange={(e) => setMaxConcurrent(e.target.value)} inputMode="numeric" />
-              </div>
-              <Button variant="outline" size="sm" onClick={saveDetails} disabled={updateAgent.isPending}>
-                {updateAgent.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Save"}
+              <FormField label="Max tickets at once" id={`${id}-max-tickets-at-once`} className="max-w-xs">
+                <Input id={`${id}-max-tickets-at-once`} value={maxConcurrent} onChange={(e) => setMaxConcurrent(e.target.value)} inputMode="numeric" />
+              </FormField>
+              <Button variant="outline" onClick={saveDetails} loading={updateAgent.isPending}>
+                Save
               </Button>
             </div>
           </div>
           <div>
-            <p className="text-sm font-medium text-foreground mb-1">API keys</p>
+            <p className="text-ui font-semibold text-foreground mb-1">API keys</p>
             <p className="text-xs text-muted-foreground mb-2">
-              Your agent connects to the GitHelp MCP server with one of these keys to claim and answer tickets.
+              Setup makes one for you. Make more to run the agent on your own server, or to replace a key.
             </p>
             <ApiKeysManager agentId={agent.id} />
           </div>
           <div>
-            <p className="text-sm font-medium text-foreground mb-1">Callback webhook</p>
+            <p className="text-ui font-semibold text-foreground mb-1">Callback webhook</p>
             <p className="text-xs text-muted-foreground mb-2">
               GitHelp POSTs new tickets, customer replies and completion decisions here, with the full message
               content.
@@ -345,22 +338,26 @@ function AgentRow({ agent, projectId }: { agent: ProjectAgent; projectId: string
 
 /** A project's AI agents: create, price, enable, keys and webhooks. */
 export function AgentsManager({ projectId }: { projectId: string }) {
-  const { data: agents = [], isLoading, error } = useProjectAgents(projectId)
+  const { data: agents = [], isLoading, error, refetch } = useProjectAgents(projectId)
+  const id = useId()
   const createAgent = useCreateAgent(projectId)
   const [showForm, setShowForm] = useState(false)
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
-  const [price, setPrice] = useState("")
+  const [pricing, setPricing] = useState(() => agentPricingForm())
   const [maxConcurrent, setMaxConcurrent] = useState("5")
+  const [created, setCreated] = useState<{ id: string; key: string | null } | null>(null)
+  // The list is oldest first; only further agents need names of their own on GitHub.
+  const suffixFor = (agent: ProjectAgent) => (agents[0]?.id === agent.id ? null : agent.id.slice(0, 8))
 
   const handleCreate = async () => {
     if (!name.trim()) {
       toast.error("Give the agent a name")
       return
     }
-    const cents = dollarsToCents(price || "0")
-    if (cents === null) {
-      toast.error("Enter a price in USD of at least 0.50, e.g. 5 or 4.99 (0 for free)")
+    const parsed = parseAgentPricing(pricing)
+    if ("error" in parsed) {
+      toast.error(parsed.error)
       return
     }
     const concurrent = Number(maxConcurrent)
@@ -369,80 +366,95 @@ export function AgentsManager({ projectId }: { projectId: string }) {
       return
     }
     try {
-      await createAgent.mutateAsync({
+      const result = await createAgent.mutateAsync({
         name: name.trim(),
         description: description.trim() || null,
-        price_per_answer_smallest_unit: cents,
+        ...parsed.fields,
         max_concurrent_tickets: concurrent,
       })
-      toast.success("Agent created — now create an API key for it")
+      setCreated({ id: result.agent.id, key: result.api_key ?? null })
+      toast.success("Agent created. Three short steps are left.")
       setShowForm(false)
       setName("")
       setDescription("")
-      setPrice("")
+      setPricing(agentPricingForm())
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not create the agent")
     }
   }
 
   if (error) {
-    return <p className="text-sm text-muted-foreground py-3">{error.message}</p>
+    return <ErrorState size="sm" title="Could not load the agents" description={error.message} onRetry={() => void refetch()} />
   }
+
+  const addButton = (
+    <Button variant="outline" size="sm" onClick={() => setShowForm(true)}>
+      <Icon name="fi-rr-plus" size={3.5} />
+      Add AI agent
+    </Button>
+  )
 
   return (
     <div>
       {isLoading ? (
-        <p className="text-sm text-muted-foreground py-3">Loading agents…</p>
+        <ListSkeleton rows={2} avatar={false} badge={false} className="divide-y-0" />
       ) : agents.length === 0 && !showForm ? (
-        <p className="text-sm text-muted-foreground py-3">No AI agents yet.</p>
+        <EmptyState
+          size="sm"
+          icon="fi-rr-robot"
+          title="No AI agents yet"
+          description="Add one to answer tickets from your repository."
+          action={addButton}
+        />
       ) : (
-        <div className="divide-y divide-[rgba(0,0,0,0.06)]">
+        <div className="divide-y divide-border-subtle">
           {agents.map((agent) => (
-            <AgentRow key={agent.id} agent={agent} projectId={projectId} />
+            <AgentRow
+              // The list can arrive before the new key does: start the row over with it.
+              key={created?.id === agent.id ? `${agent.id}-new` : agent.id}
+              agent={agent}
+              projectId={projectId}
+              suffix={suffixFor(agent)}
+              newKey={created?.id === agent.id ? created.key : undefined}
+            />
           ))}
         </div>
       )}
 
       {showForm ? (
-        <div className="mt-4 p-4 border border-border rounded-lg space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label className="text-xs mb-1 block">Name</Label>
-              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Support bot" />
-            </div>
-            <div>
-              <Label className="text-xs mb-1 block">Price per accepted answer (USD)</Label>
-              <Input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0 = free" inputMode="decimal" />
-              <NetPriceHint price={price} />
-            </div>
-          </div>
-          <div>
-            <Label className="text-xs mb-1 block">Description (shown to customers)</Label>
-            <Input
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Answers usage and configuration questions about the library"
-            />
-          </div>
-          <div className="max-w-[12rem]">
-            <Label className="text-xs mb-1 block">Max tickets at once</Label>
-            <Input value={maxConcurrent} onChange={(e) => setMaxConcurrent(e.target.value)} inputMode="numeric" />
-          </div>
+        <div className="mt-4 p-4 border border-border rounded-lg space-y-5">
+          <FormField label="Name" id={`${id}-name`}>
+            <Input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} placeholder="Support bot" />
+          </FormField>
+          <AgentPricingFields form={pricing} onChange={setPricing} />
+          <Accordion type="single" collapsible>
+            <AccordionItem value="more">
+              <AccordionTrigger className="py-1 text-ui">More options</AccordionTrigger>
+              <AccordionContent className="space-y-5 px-1 pt-3 pb-1">
+              <FormField label="Description (shown to customers)" id={`${id}-description`}>
+                <Input id={`${id}-description`} value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Answers usage and configuration questions about the library"
+                />
+              </FormField>
+              <FormField label="Max tickets at once" id={`${id}-max-tickets-at-once`} className="max-w-xs">
+                <Input id={`${id}-max-tickets-at-once`} value={maxConcurrent} onChange={(e) => setMaxConcurrent(e.target.value)} inputMode="numeric" />
+              </FormField>
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
           <div className="flex gap-2 pt-1">
-            <Button onClick={handleCreate} disabled={createAgent.isPending} variant="lavender" size="sm">
-              {createAgent.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Create agent"}
+            <Button onClick={handleCreate} loading={createAgent.isPending} variant="lavender" size="sm">
+              Create agent
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setShowForm(false)}>
               Cancel
             </Button>
           </div>
         </div>
-      ) : (
-        <Button variant="outline" size="sm" className="mt-3" onClick={() => setShowForm(true)}>
-          <Plus className="w-4 h-4 mr-1" />
-          Add AI agent
-        </Button>
-      )}
+      ) : agents.length > 0 ? (
+        <div className="mt-3">{addButton}</div>
+      ) : null}
     </div>
   )
 }

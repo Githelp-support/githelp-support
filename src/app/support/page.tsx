@@ -826,18 +826,26 @@ export default function SupportPage() {
             agentAnswerPriceSmallestUnit={
               liveTicket?.pricing_mode === "fixed_answer" ? liveTicket.fixed_price_smallest_unit ?? 0 : null
             }
+            agentAnswerMinimumSmallestUnit={liveTicket?.agent_usage?.min_charge}
             independentHelpers={projectUnclaimed === true}
             aboveInput={
-              liveTicket?.id && user?.id && liveTicket.created_by === user.id ? (
+              liveTicket?.id && sessionUserId && liveTicket.created_by === sessionUserId ? (
                 <>
                   <UnclaimedProjectNotice projectId={liveTicket.project_id} />
-                  <AgentOptIn ticket={liveTicket} />
-                  <CompletionBanner
-                    ticket={liveTicket}
-                    currentUserId={user.id}
-                    role="customer"
-                    paymentStatus={paymentStatus.status}
-                  />
+                  {/* Guests see who answers; the rest needs an account. */}
+                  {user?.id && (
+                    <>
+                      <AgentOptIn ticket={liveTicket} />
+                      <CompletionBanner
+                        ticket={liveTicket}
+                        currentUserId={user.id}
+                        role="customer"
+                        paymentStatus={paymentStatus.status}
+                        chargedSmallestUnit={paymentStatus.capturedAmountSmallestUnit}
+                        pendingTimeEntries={(timeEntriesDisplay ?? []).filter((e) => e.reviewStatus === "pending").length}
+                      />
+                    </>
+                  )}
                 </>
               ) : undefined
             }

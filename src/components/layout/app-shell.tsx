@@ -16,7 +16,7 @@ import { TopBar } from "@/components/layout/top-bar"
  * groups) — see `isShellRoute`.
  */
 
-// Top-level sections that always live inside the shell (admin, helper, user).
+// Top-level sections that always live inside the shell (admin, helper, user, GitHelp staff).
 const SHELL_PREFIXES = [
   "/helpers",
   "/tickets",
@@ -28,6 +28,7 @@ const SHELL_PREFIXES = [
   "/settings",
   "/helper",
   "/user",
+  "/staff",
 ]
 
 // The signed-in user's support pages. Every other /support route (the public

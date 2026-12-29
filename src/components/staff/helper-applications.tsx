@@ -1,5 +1,6 @@
 "use client"
 
+import { formatDate } from "@/lib/format"
 import { useState } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -29,7 +30,7 @@ export function HelperApplications() {
         ))}
       </div>
       {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
-      {error && <p className="text-sm text-red-700">{error instanceof Error ? error.message : "Could not load applications"}</p>}
+      {error && <p className="text-sm text-destructive">{error instanceof Error ? error.message : "Could not load applications"}</p>}
       {!isLoading && !error && items.length === 0 && <p className="text-sm text-muted-foreground">Nothing here.</p>}
       <div className="space-y-3">
         {items.map((item) => <ApplicationRow key={item.id} item={item} />)}
@@ -67,7 +68,7 @@ function ApplicationRow({ item }: { item: StaffApplication }) {
   }
 
   return (
-    <div className="border border-border rounded-lg p-4 bg-white space-y-2">
+    <div className="border border-border rounded-lg p-4 bg-card space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="font-medium text-foreground">
@@ -77,13 +78,13 @@ function ApplicationRow({ item }: { item: StaffApplication }) {
                 @{item.user.github_login}
               </a>
             ) : (
-              <span className="ml-2 text-xs text-amber-700">no GitHub account linked</span>
+              <span className="ml-2 text-xs text-status-warning-text">no GitHub account linked</span>
             )}
           </p>
           <p className="text-xs text-muted-foreground">
             for{" "}
             <a href={demandPagePath(item.repo)} target="_blank" rel="noreferrer" className="underline">{item.repo}</a>
-            {" · "}applied {new Date(item.created_at).toLocaleDateString()}
+            {" · "}applied {formatDate(item.created_at)}
           </p>
         </div>
         <span className="text-xs rounded px-2 py-0.5 bg-muted text-foreground">{item.status}</span>

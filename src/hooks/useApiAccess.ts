@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase/client"
 import { toInvokeError } from "@/hooks/usePaymentConnect"
+import type { AgentPricing } from "@/lib/agent-pricing"
+import type { AgentSetupCheck } from "@/lib/agent-setup"
 
 /**
  * Hooks for the MCP / public API management edge functions:
@@ -138,12 +140,11 @@ export function useRevokeApiKey(agentId?: string | null) {
 
 // --- Agents -------------------------------------------------------------------
 
-export interface ProjectAgent {
+export interface ProjectAgent extends AgentPricing {
   id: string
   project_id: string
   name: string
   description: string | null
-  price_per_answer_smallest_unit: number
   enabled: boolean
   max_concurrent_tickets: number
   created_at: string
@@ -152,12 +153,13 @@ export interface ProjectAgent {
   open_tickets?: number
   accepted_count?: number
   revenue_smallest_unit?: number
+  /** What the agent found when it last tried itself out (null = never reported). */
+  last_check?: AgentSetupCheck | null
 }
 
-export interface AgentFields {
+export interface AgentFields extends Partial<AgentPricing> {
   name?: string
   description?: string | null
-  price_per_answer_smallest_unit?: number
   max_concurrent_tickets?: number
   enabled?: boolean
 }
@@ -201,6 +203,11 @@ export function useProjectAgents(projectId?: string | null) {
   return useQuery({ ...agentsQuery(projectId), select: (d: ProjectAgentsOverview) => d.agents })
 }
 
+/** Refresh the agents while waiting for one to report that its setup works. */
+export function useAgentCheckPolling(projectId: string, waiting: boolean) {
+  useQuery({ ...agentsQuery(projectId), refetchInterval: waiting ? 10_000 : false })
+}
+
 export function useUpdateAgentSettings(projectId?: string | null) {
   const queryClient = useQueryClient()
   return useMutation({
@@ -214,11 +221,10 @@ export function useUpdateAgentSettings(projectId?: string | null) {
   })
 }
 
-export interface PublicProjectAgent {
+export interface PublicProjectAgent extends AgentPricing {
   id: string
   name: string
   description: string | null
-  price_per_answer_smallest_unit: number
 }
 
 /** A project's enabled AI agents and their prices — readable by anyone (public support pages). */
@@ -265,16 +271,30 @@ export function mcpInstallLinks(apiKey?: string) {
   }
 }
 
+/**
+ * A server without usage billing ignores those fields and saves the maximum as
+ * a fixed price: say so instead of "Saved".
+ */
+function checkUsageBilling<T extends { agent: ProjectAgent }>(fields: AgentFields, result: T): T {
+  if (fields.billing_mode === "usage" && result.agent?.billing_mode !== "usage") {
+    throw new Error(
+      "The agent was saved, but the server doesn't support usage pricing yet: the maximum is now a fixed price per answer. Check the agent in the list.",
+    )
+  }
+  return result
+}
+
 export function useCreateAgent(projectId?: string | null) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (fields: AgentFields & { name: string }) =>
-      invoke<{ agent: ProjectAgent }>(
+      invoke<{ agent: ProjectAgent; api_key?: string | null }>(
         "agents",
-        { action: "create", project_id: projectId, ...fields },
+        // The first key comes with it, so setup can continue right away.
+        { action: "create", project_id: projectId, create_key: true, ...fields },
         "Could not create the agent",
-      ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: agentsKey(projectId) }),
+      ).then((r) => checkUsageBilling(fields, r)),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: agentsKey(projectId) }),
   })
 }
 
@@ -286,8 +306,8 @@ export function useUpdateAgent(projectId?: string | null) {
         "agents",
         { action: "update", agent_id: agentId, ...fields },
         "Could not update the agent",
-      ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: agentsKey(projectId) }),
+      ).then((r) => checkUsageBilling(fields, r)),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: agentsKey(projectId) }),
   })
 }
 
@@ -373,8 +393,8 @@ export function useTestApiWebhook(agentId?: string | null) {
 // --- Ticket completion handshake ---------------------------------------------
 
 export type CompletionAction =
-  | { action: "propose"; ticket_id: string; summary?: string }
-  | { action: "respond"; ticket_id: string; accept: boolean; reason?: string }
+  | { action: "propose"; ticket_id: string; summary?: string; max_charge_smallest_unit?: number }
+  | { action: "respond"; ticket_id: string; accept: boolean; reason?: string; max_charge_smallest_unit?: number }
   | { action: "escalate"; ticket_id: string; reason?: string }
   | { action: "withdraw"; ticket_id: string }
   /** Project admins: take an AI agent's ticket back for the human helpers. */
@@ -385,7 +405,8 @@ export function useTicketCompletion() {
   return useMutation({
     mutationFn: (input: CompletionAction) =>
       invoke<Record<string, unknown>>("ticket-completion", input, "Could not update the ticket"),
-    onSuccess: (_data, input) => {
+    // Also after a refusal: the amount or the proposal may have changed.
+    onSettled: (_data, _error, input) => {
       const id = input.ticket_id
       queryClient.invalidateQueries({ queryKey: ["ticket", id] })
       queryClient.invalidateQueries({ queryKey: ["ticket-with-details", id] })

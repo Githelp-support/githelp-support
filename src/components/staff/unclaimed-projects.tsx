@@ -1,5 +1,6 @@
 "use client"
 
+import { formatDate } from "@/lib/format"
 import { useUnclaimedProjects } from "@/hooks/useStaff"
 import { demandPagePath } from "@/components/unlisted/repo"
 
@@ -7,10 +8,10 @@ import { demandPagePath } from "@/components/unlisted/repo"
 export function UnclaimedProjects() {
   const { data: items = [], isLoading, error } = useUnclaimedProjects()
   if (isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>
-  if (error) return <p className="text-sm text-red-700">{error instanceof Error ? error.message : "Could not load projects"}</p>
+  if (error) return <p className="text-sm text-destructive">{error instanceof Error ? error.message : "Could not load projects"}</p>
   if (items.length === 0) return <p className="text-sm text-muted-foreground">No unclaimed projects.</p>
   return (
-    <div className="overflow-x-auto border border-border rounded-lg bg-white">
+    <div className="overflow-x-auto border border-border rounded-lg bg-card">
       <table className="w-full text-sm">
         <thead className="text-left text-xs text-muted-foreground">
           <tr>
@@ -34,7 +35,7 @@ export function UnclaimedProjects() {
               <td className="p-3 tabular-nums">{p.open_tickets}</td>
               <td className="p-3 tabular-nums">{p.requests}</td>
               <td className="p-3 tabular-nums">{p.helpers}</td>
-              <td className="p-3">{new Date(p.created_at).toLocaleDateString()}</td>
+              <td className="p-3">{formatDate(p.created_at)}</td>
             </tr>
           ))}
         </tbody>

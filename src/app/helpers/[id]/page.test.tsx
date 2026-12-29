@@ -128,6 +128,18 @@ function ticket(overrides: Partial<Ticket> = {}): Ticket {
     rate_is_free: null,
     rates_snapshot_at: null,
     rates_snapshot_source: null,
+    source: "web",
+    created_via_key_id: null,
+    api_context: {},
+    pricing_mode: "time",
+    fixed_price_smallest_unit: null,
+    agent_usage: null,
+    agent_usage_charge_smallest_unit: null,
+    completion_proposed_by: null,
+    completion_proposed_at: null,
+    completion_summary: null,
+    completion_reminded_at: null,
+    capture_lock_until: null,
     ...overrides,
   }
 }

@@ -25,7 +25,7 @@ import { notifyGuestAdoptionResult } from "@/lib/guest-adoption-toast"
 import { useGuestSignInPresence } from "@/hooks/useGuestPresence"
 
 /** An MCP/OAuth client's consent page (/oauth/consent) is waiting for this sign-in. */
-const isOAuthConsentPath = (path: string | null): path is string => !!path && path.startsWith("/oauth/")
+const isOAuthConsentPath = (path: string | null): boolean => !!path && path.startsWith("/oauth/")
 
 export default function AuthConfirmedPage() {
   const router = useRouter()
@@ -105,6 +105,13 @@ export default function AuthConfirmedPage() {
         return
       }
 
+      // Proving GitHub access (claiming a repository on /r/…): back to that
+      // page (below) with the fresh GitHub token; an invite can wait too.
+      if (requestedRedirect && searchParams.get("githubVerify") === "1") {
+        setIsProcessing(false)
+        return
+      }
+
       // If user signed in with GitHub and is NOT already a project member,
       // check for pending helper invite by github_username and auto-accept.
       // Skip this block entirely for existing members so a stale invite
@@ -176,7 +183,7 @@ export default function AuthConfirmedPage() {
   // approve an AI connection is not onboarding — no organization, no role switch.
   useEffect(() => {
     if (isProcessing) return
-    if (!isOAuthConsentPath(requestedRedirect)) return
+    if (!requestedRedirect || !isOAuthConsentPath(requestedRedirect)) return
     if (onboardingLoading) return
     // Someone who isn't on any project team is a support user (customer):
     // set them up like the support chat's sign-in does, so visiting the app
@@ -266,7 +273,7 @@ export default function AuthConfirmedPage() {
     // Default: /auth/role resolves the role to act as (last used, else
     // highest held) and lands in the app, forwarding any redirect URL
     router.push(redirectTo ? `/auth/role?redirect=${encodeURIComponent(redirectTo)}` : "/auth/role")
-  }, [isProcessing, onboardingLoading, onboardingStatus, router, searchParams, redirectTo])
+  }, [isProcessing, onboardingLoading, onboardingStatus, router, searchParams, redirectTo, requestedRedirect])
 
   if (linkFailed) {
     return (

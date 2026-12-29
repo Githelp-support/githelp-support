@@ -2,11 +2,12 @@
 
 import { useState, useSyncExternalStore } from "react"
 import Link from "next/link"
-import { AlertTriangle, Copy, Loader2 } from "lucide-react"
+import { Icon } from "@/components/ui/icon"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { FormField } from "@/components/ui/form-field"
+import { CopyButton } from "@/components/settings/api-keys-manager"
 import { useProjectAgentsOverview, useUpdateAgentSettings } from "@/hooks/useApiAccess"
 import { useProject } from "@/hooks/useProject"
 
@@ -15,8 +16,8 @@ export function AgentPayoutWarning({ projectId }: { projectId: string }) {
   const { data } = useProjectAgentsOverview(projectId)
   if (!data || data.payouts_ready || data.agents.length === 0) return null
   return (
-    <div className="mb-5 flex gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-      <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+    <div className="mb-5 flex gap-3 rounded-lg border border-status-warning-text/40 bg-status-warning-bg p-3 text-sm text-foreground">
+      <Icon name="fi-rr-triangle-warning" className="mt-0.5 shrink-0" />
       <p>
         Agent earnings are held until your organization connects a payout account.{" "}
         <Link href="/settings/payment" className="underline font-medium">
@@ -53,8 +54,7 @@ export function AgentHeadStartSetting({ projectId }: { projectId: string }) {
   }
 
   return (
-    <div>
-      <Label className="text-xs mb-1 block">Agent head start (minutes)</Label>
+    <FormField label="Agent head start (minutes)">
       <div className="flex gap-2 max-w-xs">
         <Input
           value={value}
@@ -64,19 +64,19 @@ export function AgentHeadStartSetting({ projectId }: { projectId: string }) {
           aria-label="Agent head start in minutes"
         />
         <Button
-          size="sm"
           variant="outline"
           onClick={save}
-          disabled={update.isPending || isLoading || value === String(current)}
+          loading={update.isPending}
+          disabled={isLoading || value === String(current)}
         >
-          {update.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Save"}
+          Save
         </Button>
       </div>
       <p className="text-xs text-muted-foreground mt-2">
         When an enabled agent could take a new ticket, your human helpers are alerted only after this many
         minutes — and only if the ticket is still waiting. 0 alerts everyone at once.
       </p>
-    </div>
+    </FormField>
   )
 }
 
@@ -94,15 +94,6 @@ export function ReadmeBadgeCard({ projectId }: { projectId: string }) {
   if (!slug || !site) return null
   const markdown = readmeBadgeMarkdown(site, slug)
 
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(markdown)
-      toast.success("Copied")
-    } catch {
-      toast.error("Could not copy — select the text and copy it manually")
-    }
-  }
-
   return (
     <div>
       <p className="text-sm text-muted-foreground mb-3">
@@ -111,12 +102,10 @@ export function ReadmeBadgeCard({ projectId }: { projectId: string }) {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="https://img.shields.io/badge/support-GitHelp-6C5CE7" alt="Get support on GitHelp" className="mb-3" />
       <div className="flex items-start gap-2">
-        <code className="text-xs font-mono bg-muted/40 border border-border rounded px-2 py-1 break-all whitespace-pre-wrap flex-1">
+        <code className="text-xs font-mono bg-bg-subtle rounded-md px-2.5 py-1.5 break-all whitespace-pre-wrap flex-1">
           {markdown}
         </code>
-        <Button variant="outline" size="sm" onClick={copy} aria-label="Copy badge markdown">
-          <Copy className="w-3.5 h-3.5" />
-        </Button>
+        <CopyButton value={markdown} label="badge markdown" />
       </div>
     </div>
   )

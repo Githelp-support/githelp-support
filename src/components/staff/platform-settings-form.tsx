@@ -14,7 +14,7 @@ const centsToInput = (cents: number) => (cents / 100).toFixed(2)
 export function PlatformSettingsForm() {
   const { data: settings, isLoading, error } = usePlatformSettings()
   if (isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>
-  if (error || !settings) return <p className="text-sm text-red-700">Could not load settings.</p>
+  if (error || !settings) return <p className="text-sm text-destructive">Could not load settings.</p>
   return <SettingsEditor settings={settings} />
 }
 

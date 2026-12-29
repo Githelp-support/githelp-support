@@ -39,6 +39,44 @@ describe("CompletionBanner", () => {
     )
   })
 
+  it("lets the customer accept once weekly charges cover the work and the last hold was released", () => {
+    const view = (charged: number | null) => (
+      <CompletionBanner
+        ticket={{ ...base, pricing_mode: "time", completion_proposed_by: "helper-1" }}
+        currentUserId="cust"
+        role="customer"
+        paymentStatus="cancelled"
+        chargedSmallestUnit={charged}
+      />
+    )
+    const { rerender } = render(view(4000))
+    expect(screen.getByRole("button", { name: /accept/i })).toBeEnabled()
+    rerender(view(null))
+    expect(screen.queryByRole("button", { name: /accept/i, hidden: false })?.hasAttribute("disabled") ?? true).toBe(true)
+  })
+
+  it("shows a usage-billed agent's cost so far and charges that, not the maximum", () => {
+    const usage = {
+      input_rate: 300, cached_input_rate: 30, output_rate: 1500, min_charge: 100,
+      input_tokens: 500_000, cached_input_tokens: 0, output_tokens: 50_000, reports: 2,
+    }
+    const ticket: CompletionTicket = { ...base, agent_usage: usage, agent_usage_charge_smallest_unit: 225 }
+    const { rerender } = render(
+      <CompletionBanner ticket={ticket} currentUserId="cust" role="customer" paymentStatus="authorized" />,
+    )
+    expect(screen.getByText(/\$2\.25 so far for 550,000 tokens — it bills by usage \(minimum \$1\.00, at most \$25\.00\)/)).toBeInTheDocument()
+    rerender(
+      <CompletionBanner
+        ticket={{ ...ticket, completion_proposed_by: "agent" }}
+        currentUserId="cust"
+        role="customer"
+        paymentStatus="authorized"
+      />,
+    )
+    expect(screen.getByRole("button", { name: "Accept answer & pay $2.25" })).toBeEnabled()
+    expect(screen.getByTestId("usage-notice")).toHaveTextContent("550,000 tokens used, reported by the agent")
+  })
+
   it("requires a reason to decline", async () => {
     render(<CompletionBanner ticket={{ ...base, completion_proposed_by: "agent" }} currentUserId="cust" role="customer" />)
     fireEvent.click(screen.getByRole("button", { name: "Not resolved yet" }))
@@ -203,5 +241,42 @@ describe("completionAutoAcceptDate", () => {
     expect(completionAutoAcceptDate("2026-10-01T10:00:00Z")).toBe(expected)
     expect(completionAutoAcceptDate(null)).toBeNull()
     expect(completionAutoAcceptDate("not a date")).toBeNull()
+  })
+
+  describe("with logged time the customer hasn't confirmed", () => {
+    const timeTicket: CompletionTicket = { ...base, pricing_mode: "time", fixed_price_smallest_unit: null }
+
+    it("points the helper to the time summary instead of a proposal the server refuses", () => {
+      render(<CompletionBanner ticket={timeTicket} currentUserId="h1" role="helper" pendingTimeEntries={2} />)
+      expect(screen.getByTestId("send-summary-first")).toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: /Ask customer to confirm/ })).toBeNull()
+    })
+
+    it("lets the helper propose once the summary was sent", () => {
+      render(
+        <CompletionBanner
+          ticket={{ ...timeTicket, time_review_requested_at: "2026-12-01T10:00:00Z" }}
+          currentUserId="h1"
+          role="helper"
+          pendingTimeEntries={2}
+        />,
+      )
+      expect(screen.getByRole("button", { name: /Ask customer to confirm/ })).toBeInTheDocument()
+    })
+
+    it("doesn't offer the customer an Accept that fails, nor promise an auto-accept date", () => {
+      render(
+        <CompletionBanner
+          ticket={{ ...timeTicket, completion_proposed_by: "h1", completion_proposed_at: "2026-12-01T10:00:00Z" }}
+          currentUserId="cust"
+          role="customer"
+          paymentStatus="authorized"
+          pendingTimeEntries={1}
+        />,
+      )
+      expect(screen.getByRole("button", { name: "Accept & complete" })).toBeDisabled()
+      expect(screen.getByTestId("time-pending-notice")).toBeInTheDocument()
+      expect(screen.queryByTestId("auto-accept-notice")).toBeNull()
+    })
   })
 })

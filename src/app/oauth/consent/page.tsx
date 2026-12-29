@@ -2,12 +2,14 @@
 
 import { Suspense, useEffect, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Loader2, ShieldCheck } from "lucide-react"
+import { Loader2 } from "lucide-react"
+import { Icon } from "@/components/ui/icon"
 import type { OAuthAuthorizationDetails } from "@supabase/supabase-js"
 import { Logo } from "@/components/brand/logo"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { supabase } from "@/lib/supabase/client"
+import { hasSignedInSession } from "@/lib/supabase/auth-state"
 import { isSafeClientRedirect } from "@/lib/safe-redirect"
 
 type State =
@@ -44,7 +46,8 @@ function ConsentContent() {
         return
       }
       const { data: { session } } = await supabase.auth.getSession()
-      if (!session?.user) {
+      // A guest (anonymous) session is not an account an app can connect to.
+      if (!hasSignedInSession(session)) {
         const back = `/oauth/consent?authorization_id=${encodeURIComponent(authorizationId)}`
         router.replace(`/auth/signin?redirect=${encodeURIComponent(back)}`)
         return
@@ -130,7 +133,7 @@ function ConsentContent() {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={details.client.logo_uri} alt="" className="w-10 h-10 rounded-md border border-border object-contain" />
           ) : (
-            <ShieldCheck className="w-10 h-10 text-brand-primary" />
+            <Icon name="fi-rr-shield-check" className="w-10 h-10 text-brand-primary" />
           )}
           <div className="min-w-0">
             <CardTitle className="text-xl truncate">Connect {clientName}</CardTitle>
@@ -165,11 +168,11 @@ function ConsentContent() {
           disconnect it any time under Settings → API &amp; AI.
         </p>
         <div className="flex gap-2 pt-1">
-          <Button variant="lavender" onClick={() => decide(true)} disabled={deciding !== null} className="flex-1">
-            {deciding === "approve" ? <Loader2 className="w-4 h-4 animate-spin" /> : "Allow"}
+          <Button variant="lavender" onClick={() => decide(true)} loading={deciding === "approve"} disabled={deciding !== null} className="flex-1">
+            Allow
           </Button>
-          <Button variant="outline" onClick={() => decide(false)} disabled={deciding !== null} className="flex-1">
-            {deciding === "deny" ? <Loader2 className="w-4 h-4 animate-spin" /> : "Deny"}
+          <Button variant="outline" onClick={() => decide(false)} loading={deciding === "deny"} disabled={deciding !== null} className="flex-1">
+            Deny
           </Button>
         </div>
       </CardContent>
@@ -179,7 +182,7 @@ function ConsentContent() {
 
 export default function OAuthConsentPage() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#f7f9ff] p-4">
+    <div className="min-h-screen flex items-center justify-center bg-page-muted p-4">
       <div className="flex flex-col items-center gap-6 w-full max-w-md">
         <Logo className="w-[50px] h-[50px]" />
         <Suspense fallback={<Loader2 className="w-8 h-8 animate-spin text-brand-primary" />}>

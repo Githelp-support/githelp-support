@@ -287,6 +287,8 @@ export interface TicketChatProps {
    * price instead of time-based billing.
    */
   agentAnswerPriceSmallestUnit?: number | null
+  /** Set when the agent bills by token usage: its minimum charge (the price above is then the maximum). */
+  agentAnswerMinimumSmallestUnit?: number | null
   /**
    * The project isn't run by its maintainers yet (unclaimed): label helper
    * messages "Independent helper" so customers know they aren't the team.
@@ -390,6 +392,7 @@ export function TicketChat(props: TicketChatProps) {
     paymentStatus,
     aboveInput,
     agentAnswerPriceSmallestUnit,
+    agentAnswerMinimumSmallestUnit,
     independentHelpers,
   } = props
 
@@ -591,7 +594,7 @@ export function TicketChat(props: TicketChatProps) {
                   {(msg.paymentMetadata.hold_amount_smallest_unit / 100).toFixed(2)} on it. This is not a
                   charge:{" "}
                   {agentAnswerPriceSmallestUnit != null
-                    ? `you're only charged $${(agentAnswerPriceSmallestUnit / 100).toFixed(2)} if you accept the AI agent's answer.`
+                    ? `you're only charged ${agentAnswerMinimumSmallestUnit != null ? `for the tokens it used (minimum $${(agentAnswerMinimumSmallestUnit / 100).toFixed(2)}, at most $${(agentAnswerPriceSmallestUnit / 100).toFixed(2)})` : `$${(agentAnswerPriceSmallestUnit / 100).toFixed(2)}`} if you accept the AI agent's answer.`
                     : "you only pay for the time your helper logs."}
                 </p>
               )}

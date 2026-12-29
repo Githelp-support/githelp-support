@@ -215,6 +215,8 @@ export type Database = {
                     api_context: Record<string, unknown>;
                     pricing_mode: "time" | "fixed_answer";
                     fixed_price_smallest_unit: number | null;
+                    agent_usage: import("@/lib/agent-pricing").TicketAgentUsage | null;
+                    agent_usage_charge_smallest_unit: number | null;
                     completion_proposed_by: string | null;
                     completion_proposed_at: string | null;
                     completion_summary: string | null;

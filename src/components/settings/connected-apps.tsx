@@ -1,7 +1,9 @@
 "use client"
 
+import { formatDate } from "@/lib/format"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Loader2, Plug, Trash2 } from "lucide-react"
+import { ListSkeleton } from "@/components/ui/skeleton"
+import { Icon } from "@/components/ui/icon"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { supabase } from "@/lib/supabase/client"
@@ -34,7 +36,7 @@ export function ConnectedApps() {
   })
 
   const handleRevoke = async (grant: Grant) => {
-    if (!window.confirm(`Disconnect ${grant.client.name}? It loses access to GitHelp immediately.`)) return
+    if (!window.confirm(`Disconnect ${grant.client.name}? It loses access to GitHelp within an hour.`)) return
     try {
       await revoke.mutateAsync(grant.client.id)
       toast.success("Disconnected")
@@ -43,7 +45,7 @@ export function ConnectedApps() {
     }
   }
 
-  if (isLoading) return <p className="text-sm text-muted-foreground py-2">Loading connected apps…</p>
+  if (isLoading) return <ListSkeleton rows={2} avatar={false} badge={false} className="divide-y-0" />
   // The OAuth server may not be enabled in every environment.
   if (error) {
     return (
@@ -69,30 +71,27 @@ export function ConnectedApps() {
 
   return (
     <div>
-    <div className="divide-y divide-[rgba(0,0,0,0.06)]">
+    <div className="divide-y divide-border-subtle">
       {grants.map((grant) => (
         <div key={grant.client.id} className="flex items-center justify-between gap-3 py-3">
           <div className="min-w-0">
             <p className="text-sm text-foreground truncate">
-              <Plug className="w-3.5 h-3.5 inline mr-1 text-muted-foreground" />
+              <Icon name="fi-rr-plug" size={3.5} className="inline mr-1 text-muted-foreground" />
               <span className="font-medium">{grant.client.name || "Unnamed app"}</span>
             </p>
             <p className="text-xs text-muted-foreground">
-              Connected {new Date(grant.granted_at).toLocaleDateString()}
+              Connected {formatDate(grant.granted_at)}
             </p>
           </div>
           <Button
             variant="ghost"
             size="sm"
             onClick={() => handleRevoke(grant)}
+            loading={revoke.isPending && revoke.variables === grant.client.id}
             disabled={revoke.isPending}
             aria-label={`Disconnect ${grant.client.name}`}
           >
-            {revoke.isPending && revoke.variables === grant.client.id ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
-            )}
+            <Icon name="fi-rr-trash" size={3.5} className="text-muted-foreground" />
           </Button>
         </div>
       ))}

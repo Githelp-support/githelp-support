@@ -4,6 +4,13 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 
 const usePathname = vi.fn()
 const useSearchParams = vi.fn()
+// The notifications panel can enter a project (approved helper applications).
+vi.mock("@tanstack/react-query", async (original) => ({
+  ...(await original<typeof import("@tanstack/react-query")>()),
+  useQueryClient: () => ({}),
+}))
+vi.mock("@/hooks/useEnterProject", () => ({ useEnterProject: () => vi.fn() }))
+vi.mock("@/hooks/useUnlisted", () => ({ refreshMembership: vi.fn() }))
 vi.mock("next/navigation", () => ({
   usePathname: () => usePathname(),
   useSearchParams: () => useSearchParams(),
@@ -52,6 +59,7 @@ vi.mock("@/hooks/useNotifications", () => ({
   useMarkNotificationRead: () => ({ mutateAsync: vi.fn() }),
   useMarkAllNotificationsRead: () => ({ mutateAsync: vi.fn() }),
   notificationType: () => "SUPPORT_TICKET",
+  notificationTypeLabel: () => "SUPPORT TICKET",
 }))
 
 import { Sidebar } from "../sidebar"
@@ -157,6 +165,8 @@ describe("Sidebar — user-role menu order", () => {
       "Support",
       "Tickets",
       "Reports",
+      "Requests",
+      "Helper applications",
       "Settings",
     ])
 
@@ -186,7 +196,7 @@ describe("Sidebar — helper-role menu", () => {
     const topLevelLabels = Array.from(nav!.firstElementChild!.children).map(
       (el) => el.querySelector("a, button, [role='button']")?.textContent?.trim(),
     )
-    expect(topLevelLabels).toEqual(["Inbox", "Overview", "Support", "Tickets", "Reports", "Settings"])
+    expect(topLevelLabels).toEqual(["Inbox", "Overview", "Support", "Tickets", "Reports", "Applications", "Settings"])
 
     const subMenu = screen.getByText("Chat").closest("[data-state]")!
     expect(Array.from(subMenu.querySelectorAll("a")).map((a) => a.textContent?.trim())).toEqual([

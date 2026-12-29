@@ -1,3 +1,4 @@
+import type { TicketAgentUsage } from "@/lib/agent-pricing";
 import { useQuery } from "@tanstack/react-query";
 import { formatDate } from "@/lib/format";
 import { excludeAbandonedGuestTickets } from "@/lib/guest-ticket-filters";
@@ -19,6 +20,9 @@ export interface TicketWithDetails {
     /** "fixed_answer" when a project AI agent answers at a fixed price (see completion handshake). */
     pricing_mode?: "time" | "fixed_answer" | null;
     fixed_price_smallest_unit?: number | null;
+    /** Set when the agent bills by token usage (fixed_price_smallest_unit is then the maximum). */
+    agent_usage?: TicketAgentUsage | null;
+    agent_usage_charge_smallest_unit?: number | null;
     completion_proposed_by?: string | null;
     completion_proposed_at?: string | null;
     completion_summary?: string | null;

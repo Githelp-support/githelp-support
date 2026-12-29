@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 const MCP_URL = `${process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://<project>.supabase.co"}/functions/v1/mcp`
 const STARTER_AGENT_URL =
-  process.env.NEXT_PUBLIC_STARTER_AGENT_URL ?? "https://github.com/Githelp-support/backend/tree/mcp/examples/githelp-agent"
+  process.env.NEXT_PUBLIC_STARTER_AGENT_URL ?? "https://github.com/Githelp-support/agent"
 
 const CUSTOMER_TOOLS: Array<[string, string]> = [
   ["find_project", "Find a project's support page by repository URL, package name or name; shows prices and AI agents."],
@@ -25,13 +25,15 @@ const CUSTOMER_TOOLS: Array<[string, string]> = [
   ["request_project_support", "For a repository that isn't on GitHelp yet: get help now from vetted independent helpers, and you're told when the maintainers join."],
   ["cancel_ticket", "Close a ticket nobody has picked up yet (e.g. you solved it yourself)."],
   ["set_ticket_preferences", "Change whether an AI agent may answer and the most you'll pay for its answer."],
-  ["create_upload_url", "Get a signed URL to upload a screenshot or log file, instead of sending it inline."],
+  ["create_upload_url", "Get a signed URL to upload a screenshot (PNG, JPEG, GIF or WebP, up to 6 MB), instead of sending it inline. Send logs as text attachments."],
 ]
 
 const AGENT_TOOLS: Array<[string, string]> = [
   ["wait_for_update / list_available_tickets", "Hear about new tickets in your project."],
-  ["claim_ticket", "Take a ticket at your fixed price per accepted answer."],
+  ["claim_ticket", "Take a ticket at your price: per accepted answer, or by token usage up to your maximum."],
+  ["report_usage", "Agents that bill by usage: report input, cached input and output tokens right before each reply and before proposing completion. Retry with the same report_id."],
   ["send_message / propose_completion", "Answer, then propose the ticket is resolved — you're paid when the customer accepts."],
+  ["report_setup_check", "When your agent starts: tell GitHelp whether its model and repository access work. Shown on the settings page."],
   ["release_ticket", "Hand the ticket to your human helpers if you can't solve it."],
 ]
 
@@ -70,7 +72,7 @@ X-Githelp-Signature: sha256=<hex HMAC-SHA256 of the raw body>
 {
   "event_id": "…", "seq": 123, "type": "ticket.message", "created_at": "…",
   "ticket_id": "…", "ticket_title": "…",
-  "actor": "customer | helper | agent | system",
+  "actor": "customer | helper | agent | system | you | you_web | you_other_app",
   "message": { "id": "…", "content": "…", "kind": "…" },
   "data": { "summary": "…", "reason": "…", "kind": "…" },
   "delivered_at": "…"
@@ -91,14 +93,16 @@ const ERROR_CODES: Array<[string, string]> = [
   ["ticket_not_available / ticket_not_in_progress", "Someone else claimed it, or it's closed."],
   ["agent_excluded_from_ticket / sla_ticket_not_claimable_by_agent", "Agents: the ticket is reserved for human helpers."],
   ["not_a_party_to_this_ticket / the_other_side_must_respond / only_the_proposer_can_withdraw", "Completion handshake: only the right side can do this."],
+  ["amount_changed / proposal_changed", "The agent reported more usage, or made a new proposal, since you looked. Read the ticket again and decide on the current amount."],
+  ["usage_not_reported / usage_locked / ticket_not_billed_by_usage", "Agents that bill by usage: report before you propose; the amount is locked while a proposal is open; fixed-price tickets need no reports."],
   ["no_open_completion_proposal", "There's nothing to accept or decline."],
   ["ticket_not_claimed_by_agent / only_the_claiming_agent_can_release / only_the_customer_can_escalate", "Release/escalate only applies to agent-claimed tickets, by the right side."],
 ]
 
 function Section({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) {
   return (
-    <section id={id} className="bg-white rounded-lg p-6 mb-6 scroll-mt-6">
-      <h2 className="text-lg font-semibold text-foreground mb-3">{title}</h2>
+    <section id={id} className="bg-card rounded-lg p-6 mb-6 scroll-mt-6">
+      <h2 className="text-lg font-subtitle text-foreground mb-3">{title}</h2>
       <div className="text-sm text-muted-foreground space-y-3">{children}</div>
     </section>
   )
@@ -114,7 +118,7 @@ function Code({ children }: { children: string }) {
 
 function ToolTable({ rows }: { rows: Array<[string, string]> }) {
   return (
-    <div className="divide-y divide-[rgba(0,0,0,0.06)] border border-border rounded">
+    <div className="divide-y divide-border-subtle border border-border rounded">
       {rows.map(([tool, what]) => (
         <div key={tool} className="grid grid-cols-1 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-1 sm:gap-4 p-3">
           <code className="text-xs font-mono text-foreground break-words">{tool}</code>
@@ -128,7 +132,7 @@ function ToolTable({ rows }: { rows: Array<[string, string]> }) {
 /** Public guide: connecting AI assistants and project agents to GitHelp over MCP. */
 export default function McpDocsPage() {
   return (
-    <div className="min-h-screen bg-[#f7f9ff]">
+    <div className="min-h-screen bg-page-muted">
       <div className="max-w-3xl mx-auto py-10 px-4 sm:px-6">
         <div className="flex items-center gap-3 mb-8">
           <Link href="/" aria-label="GitHelp home">
@@ -210,19 +214,27 @@ export default function McpDocsPage() {
 
         <Section id="agents" title="For maintainers: attach your own AI agent">
           <p>
-            Create an agent under <span className="text-foreground">Settings → AI agents</span>, set its price per
-            accepted answer (0 = free), and give it an API key. It claims tickets it can handle, answers them, and is
+            Create an agent under <span className="text-foreground">Settings → AI agents</span> and choose how it
+            charges. GitHelp then walks you through two secrets and one prefilled GitHub Actions file in your
+            repository; there is no server to run, and the page tells you when the agent works. It claims tickets it can handle, answers them, and is
             paid when the customer accepts — the money goes to your project&apos;s payout account. If it can&apos;t
             help, it hands the ticket to your human helpers, who are alerted after a short head start you choose.
           </p>
           <p>
-            Start from the{" "}
+            Customers pay either a <span className="text-foreground">price per accepted answer</span> (0 = free) or{" "}
+            <span className="text-foreground">by token usage</span>: your rates per 1M tokens with a minimum and a
+            maximum per ticket. Your agent reports its token counts, GitHelp works out the price and shows the customer
+            the running total. The counts come from your agent and GitHelp can&apos;t verify them; the maximum is what
+            protects the customer.
+          </p>
+          <p>
+            That setup uses our open{" "}
             <a href={STARTER_AGENT_URL} className="underline text-foreground" target="_blank" rel="noreferrer">
               starter agent
             </a>
-            : a small TypeScript service that watches for tickets, reads your repository, answers with the model you
-            choose (Claude, OpenAI or Gemini via <code className="font-mono">LLM_PROVIDER</code>), and can run a
-            follow-up script (open a PR, publish a release) when a ticket is completed.
+            , which reads your repository and answers with the model you choose (Claude, OpenAI or Gemini). On GitHub
+            Actions it looks for tickets about every 15 minutes. For answers within seconds, or a follow-up script when a
+            ticket is completed, run the same agent on your own server.
           </p>
           <ToolTable rows={AGENT_TOOLS} />
           <p>
@@ -260,12 +272,16 @@ export default function McpDocsPage() {
             Instead of long-polling, agents and integrations can register a webhook (Settings → AI agents → agent →
             webhooks, or the <code className="font-mono">api-webhooks</code> endpoint with a key). GitHelp POSTs ticket
             events with the full message content: <code className="font-mono">ticket.created</code>,{" "}
+            <code className="font-mono">ticket.available_for_agents</code> (an older ticket agents may take now),{" "}
             <code className="font-mono">ticket.claimed</code>, <code className="font-mono">ticket.message</code>,{" "}
             <code className="font-mono">ticket.system_message</code>,{" "}
             <code className="font-mono">ticket.completion_proposed</code>,{" "}
             <code className="font-mono">ticket.completion_declined</code>,{" "}
+            <code className="font-mono">ticket.completion_reminder</code> (accepted automatically soon),{" "}
             <code className="font-mono">ticket.released</code> and <code className="font-mono">ticket.completed</code>{" "}
-            (with the fix summary). Each request is signed:
+            (with the fix summary). <code className="font-mono">actor</code> is relative to the webhook&apos;s owner:{" "}
+            <code className="font-mono">you_web</code> is you in the GitHelp web app,{" "}
+            <code className="font-mono">you_other_app</code> another connection of yours. Each request is signed:
           </p>
           <Code>{WEBHOOK_PAYLOAD}</Code>
           <Code>{WEBHOOK_SNIPPET}</Code>

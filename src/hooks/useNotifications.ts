@@ -6,6 +6,7 @@ export interface Notification {
     title: string;
     content: string;
     route: string | null;
+    project_id?: string | null;
     is_read: boolean;
     read_at: string | null;
     created_at: string;

@@ -1092,18 +1092,26 @@ export default function UserSupportChatPage() {
         agentAnswerPriceSmallestUnit={
           existingTicket?.pricing_mode === "fixed_answer" ? existingTicket.fixed_price_smallest_unit ?? 0 : null
         }
+        agentAnswerMinimumSmallestUnit={existingTicket?.agent_usage?.min_charge}
         independentHelpers={projectUnclaimed === true}
         aboveInput={
-          existingTicket?.id && user?.id && existingTicket.created_by === user.id ? (
+          existingTicket?.id && sessionUserId && existingTicket.created_by === sessionUserId ? (
             <>
               <UnclaimedProjectNotice projectId={existingTicket.project_id} />
-              <AgentOptIn ticket={existingTicket} />
-              <CompletionBanner
-                ticket={existingTicket}
-                currentUserId={user.id}
-                role="customer"
-                paymentStatus={paymentStatus.status}
-              />
+              {/* Guests see who answers; the rest needs an account. */}
+              {user?.id && (
+                <>
+                  <AgentOptIn ticket={existingTicket} />
+                  <CompletionBanner
+                    ticket={existingTicket}
+                    currentUserId={user.id}
+                    role="customer"
+                    paymentStatus={paymentStatus.status}
+                    chargedSmallestUnit={paymentStatus.capturedAmountSmallestUnit}
+                    pendingTimeEntries={(timeEntriesDisplay ?? []).filter((e) => e.reviewStatus === "pending").length}
+                  />
+                </>
+              )}
             </>
           ) : undefined
         }

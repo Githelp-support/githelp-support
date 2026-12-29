@@ -1,12 +1,15 @@
 "use client"
 
-import { useState } from "react"
+import { formatDate, formatDateTime } from "@/lib/format"
+import { useEffect, useId, useState } from "react"
 import Link from "next/link"
-import { Activity, ChevronDown, ChevronRight, Copy, KeyRound, Loader2, Pencil, Plus, Trash2 } from "lucide-react"
+import { ErrorState } from "@/components/ui/error-state"
+import { ListSkeleton } from "@/components/ui/skeleton"
+import { Icon } from "@/components/ui/icon"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { FormField } from "@/components/ui/form-field"
 import {
   formatUsd,
   mcpInstallLinks,
@@ -22,13 +25,29 @@ import {
 /** Default for "auto-approve charges up to" on new customer keys. */
 export const DEFAULT_AUTO_APPROVE_USD = "50"
 
-async function copy(text: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-    toast.success("Copied")
-  } catch {
-    toast.error("Could not copy — select the text and copy it manually")
+/** Copies a value; the icon turns into a checkmark for a moment. */
+export function CopyButton({ value, label }: { value: string; label: string }) {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const t = setTimeout(() => setCopied(false), 1500)
+    return () => clearTimeout(t)
+  }, [copied])
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopied(true)
+    } catch {
+      toast.error("Could not copy. Select the text and copy it manually.")
+    }
   }
+
+  return (
+    <Button variant="outline" size="icon-sm" onClick={copy} aria-label={copied ? "Copied" : `Copy ${label}`}>
+      <Icon key={copied ? "done" : "copy"} name={copied ? "fi-rr-check" : "fi-rr-copy"} size={3.5} className="animate-fade-in" />
+    </Button>
+  )
 }
 
 export function CopyBlock({ label, value }: { label: string; value: string }) {
@@ -36,12 +55,10 @@ export function CopyBlock({ label, value }: { label: string; value: string }) {
     <div>
       <p className="text-xs text-muted-foreground mb-1">{label}</p>
       <div className="flex items-start gap-2">
-        <code className="text-xs font-mono bg-white border border-border rounded px-2 py-1 break-all whitespace-pre-wrap flex-1">
+        <code className="text-xs font-mono bg-bg-subtle text-foreground rounded-md px-2.5 py-1.5 break-all whitespace-pre-wrap flex-1 min-w-0">
           {value}
         </code>
-        <Button variant="outline" size="sm" onClick={() => copy(value)}>
-          <Copy className="w-3.5 h-3.5" />
-        </Button>
+        <CopyButton value={value} label={label} />
       </div>
     </div>
   )
@@ -62,8 +79,8 @@ export function McpInstallButtons({ apiKey }: { apiKey?: string }) {
   )
 }
 
-function formatDate(iso: string | null) {
-  return iso ? new Date(iso).toLocaleDateString() : "never"
+function dateOrNever(iso: string | null) {
+  return iso ? formatDate(iso) : "never"
 }
 
 /** "" → null (no limit); otherwise cents. Returns undefined when invalid. */
@@ -88,7 +105,7 @@ function KeyActivity({ keyId, agentId }: { keyId: string; agentId?: string | nul
     <ul className="text-xs py-2 space-y-1">
       {events.slice(0, 50).map((ev, i) => (
         <li key={`${ev.created_at}-${i}`} className="flex flex-wrap gap-x-2 text-muted-foreground">
-          <span className="tabular-nums">{new Date(ev.created_at).toLocaleString()}</span>
+          <span className="tabular-nums">{formatDateTime(ev.created_at)}</span>
           <span className="font-mono text-foreground">{ev.tool}</span>
           <span className={ev.status === "ok" ? "text-status-success-text" : "text-destructive"}>
             {ev.status === "ok" ? "ok" : ev.error_code ?? "error"}
@@ -114,6 +131,7 @@ function KeyRow({ apiKey, agentId, onRevoke, revoking }: {
   revoking: boolean
 }) {
   const isAgent = Boolean(agentId)
+  const id = useId()
   const updateKey = useUpdateApiKey(agentId)
   const [editing, setEditing] = useState(false)
   const [showActivity, setShowActivity] = useState(false)
@@ -156,12 +174,12 @@ function KeyRow({ apiKey, agentId, onRevoke, revoking }: {
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm text-foreground truncate">
-            <KeyRound className="w-3.5 h-3.5 inline mr-1 text-muted-foreground" />
+            <Icon name="fi-rr-key" size={3.5} className="inline mr-1 text-muted-foreground" />
             <span className="font-medium">{apiKey.name}</span>
             <span className="text-muted-foreground font-mono"> · {apiKey.prefix}…</span>
           </p>
           <p className="text-xs text-muted-foreground truncate">
-            Created {formatDate(apiKey.created_at)} · last used {formatDate(apiKey.last_used_at)}
+            Created {dateOrNever(apiKey.created_at)} · last used {dateOrNever(apiKey.last_used_at)}
             {apiKey.max_ticket_budget_smallest_unit != null &&
               (apiKey.max_ticket_budget_smallest_unit === 0
                 ? " · free AI-agent answers only"
@@ -180,16 +198,16 @@ function KeyRow({ apiKey, agentId, onRevoke, revoking }: {
             aria-label="Recent activity"
             title="Recent activity"
           >
-            <Activity className="w-3.5 h-3.5 text-muted-foreground" />
-            {showActivity ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+            <Icon name="fi-rr-time-past" size={3.5} className="text-muted-foreground" />
+            {showActivity ? <Icon name="fi-rr-angle-small-down" size={3} /> : <Icon name="fi-rr-angle-small-right" size={3} />}
           </Button>
           {!isAgent && (
             <Button variant="ghost" size="sm" onClick={toggleEditing} aria-label="Edit limits">
-              <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
+              <Icon name="fi-rr-pencil" size={3.5} className="text-muted-foreground" />
             </Button>
           )}
           <Button variant="ghost" size="sm" onClick={() => onRevoke(apiKey.id)} disabled={revoking} aria-label="Revoke">
-            <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
+            <Icon name="fi-rr-trash" size={3.5} className="text-muted-foreground" />
           </Button>
         </div>
       </div>
@@ -197,18 +215,16 @@ function KeyRow({ apiKey, agentId, onRevoke, revoking }: {
       {editing && (
         <div className="mt-3 p-3 border border-border rounded-lg space-y-3">
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label className="text-xs mb-1 block">Auto-approve charges up to (USD)</Label>
-              <Input value={autoApprove} onChange={(e) => setAutoApprove(e.target.value)} placeholder="empty = always ask" inputMode="decimal" />
-            </div>
-            <div>
-              <Label className="text-xs mb-1 block">Max price per AI-agent answer (USD)</Label>
-              <Input value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="empty = no limit" inputMode="decimal" />
-            </div>
+            <FormField label="Auto-approve charges up to (USD)" id={`${id}-auto-approve-charges-up-to`}>
+              <Input id={`${id}-auto-approve-charges-up-to`} value={autoApprove} onChange={(e) => setAutoApprove(e.target.value)} placeholder="empty = always ask" inputMode="decimal" />
+            </FormField>
+            <FormField label="Max price per AI-agent answer (USD)" id={`${id}-max-price-per-ai-agent-answer`}>
+              <Input id={`${id}-max-price-per-ai-agent-answer`} value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="empty = no limit" inputMode="decimal" />
+            </FormField>
           </div>
           <div className="flex gap-2">
-            <Button size="sm" variant="lavender" onClick={save} disabled={updateKey.isPending}>
-              {updateKey.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Save"}
+            <Button size="sm" variant="lavender" onClick={save} loading={updateKey.isPending}>
+              Save
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>
           </div>
@@ -231,7 +247,8 @@ function KeyRow({ apiKey, agentId, onRevoke, revoking }: {
  */
 export function ApiKeysManager({ agentId }: { agentId?: string | null }) {
   const isAgent = Boolean(agentId)
-  const { data: keys = [], isLoading } = useApiKeys(agentId)
+  const { data: keys = [], isLoading, error, refetch } = useApiKeys(agentId)
+  const id = useId()
   const createKey = useCreateApiKey(agentId)
   const revokeKey = useRevokeApiKey(agentId)
 
@@ -327,11 +344,13 @@ export function ApiKeysManager({ agentId }: { agentId?: string | null }) {
       )}
 
       {isLoading ? (
-        <p className="text-sm text-muted-foreground py-3">Loading keys…</p>
+        <ListSkeleton rows={2} avatar={false} badge={false} className="divide-y-0" />
+      ) : error ? (
+        <ErrorState size="sm" title="Could not load your API keys" description={error.message} onRetry={() => void refetch()} />
       ) : activeKeys.length === 0 && !showForm ? (
         <p className="text-sm text-muted-foreground py-3">No API keys yet.</p>
       ) : (
-        <div className="space-y-0 divide-y divide-[rgba(0,0,0,0.06)]">
+        <div className="space-y-0 divide-y divide-border-subtle">
           {activeKeys.map((key) => (
             <KeyRow
               key={key.id}
@@ -346,35 +365,29 @@ export function ApiKeysManager({ agentId }: { agentId?: string | null }) {
 
       {showForm ? (
         <div className="mt-4 p-4 border border-border rounded-lg space-y-3">
-          <div>
-            <Label className="text-xs mb-1 block">Name</Label>
-            <Input
-              value={name}
+          <FormField label="Name" id={`${id}-name`}>
+            <Input id={`${id}-name`} value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={isAgent ? "Production agent" : "Claude Code on my laptop"}
             />
-          </div>
+          </FormField>
           {!isAgent && (
             <>
               <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label className="text-xs mb-1 block">Auto-approve charges up to (USD)</Label>
-                  <Input
-                    value={autoApprove}
+                <FormField label="Auto-approve charges up to (USD)" id={`${id}-auto-approve-charges-up-to`}>
+                  <Input id={`${id}-auto-approve-charges-up-to`} value={autoApprove}
                     onChange={(e) => setAutoApprove(e.target.value)}
                     placeholder="empty = always ask"
                     inputMode="decimal"
                   />
-                </div>
-                <div>
-                  <Label className="text-xs mb-1 block">Max price per AI-agent answer (USD, optional)</Label>
-                  <Input
-                    value={budget}
+                </FormField>
+                <FormField label="Max price per AI-agent answer (USD, optional)" id={`${id}-max-price-per-ai-agent-answer`}>
+                  <Input id={`${id}-max-price-per-ai-agent-answer`} value={budget}
                     onChange={(e) => setBudget(e.target.value)}
                     placeholder="e.g. 25"
                     inputMode="decimal"
                   />
-                </div>
+                </FormField>
               </div>
               <p className="text-xs text-muted-foreground">
                 Your assistant can accept finished work that costs up to the auto-approve amount. Above it, it
@@ -385,8 +398,8 @@ export function ApiKeysManager({ agentId }: { agentId?: string | null }) {
             </>
           )}
           <div className="flex gap-2 pt-1">
-            <Button onClick={handleCreate} disabled={createKey.isPending} variant="lavender" size="sm">
-              {createKey.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Create key"}
+            <Button onClick={handleCreate} loading={createKey.isPending} variant="lavender" size="sm">
+              Create key
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setShowForm(false)}>
               Cancel
@@ -395,7 +408,7 @@ export function ApiKeysManager({ agentId }: { agentId?: string | null }) {
         </div>
       ) : (
         <Button variant="outline" size="sm" className="mt-3" onClick={() => setShowForm(true)}>
-          <Plus className="w-4 h-4 mr-1" />
+          <Icon name="fi-rr-plus" size={3.5} />
           Create API key
         </Button>
       )}
