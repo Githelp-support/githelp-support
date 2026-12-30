@@ -79,7 +79,7 @@ export default function SignInPage() {
     <div className="relative isolate overflow-hidden min-h-screen flex items-center justify-center bg-page-muted p-4">
       <Image src="/images/backdrop-deep.png" alt="" fill preload sizes="100vw" className="-z-10 object-cover" />
       <div className="flex flex-col items-center gap-6 w-full max-w-md">
-        <Logo className="w-[50px] h-[50px]" />
+        <Logo className="w-[50px] h-[50px] -translate-y-5" />
         <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
           <CardTitle className="text-2xl font-medium text-center">
