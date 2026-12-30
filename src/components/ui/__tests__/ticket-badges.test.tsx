@@ -19,6 +19,7 @@ describe("Badge variants", () => {
     ["success", ["border-transparent", "bg-badge-success-bg", "text-badge-success-text"]],
     ["neutral", ["border-transparent", "bg-badge-neutral-bg", "text-badge-neutral-text"]],
     ["subdued", ["border-transparent", "bg-badge-neutral-bg", "text-badge-muted-text"]],
+    ["pending", ["border-transparent", "bg-status-warning-bg", "text-status-warning-text"]],
     ["failed", ["border-transparent", "bg-status-high-bg", "text-status-high-text"]],
     ["urgent", ["border-transparent", "bg-badge-strong-bg", "text-badge-strong-text", "font-semibold"]],
   ] as const)("%s uses its badge tokens", (variant, tokens) => {
@@ -73,10 +74,11 @@ const PAYMENT_STATUSES = [
   ["paid out", "success", "fi-rr-check-circle", "bg-badge-success-bg"],
   ["completed", "success", "fi-rr-check-circle", "bg-badge-success-bg"],
   ["received", "success", "fi-rr-check-circle", "bg-badge-success-bg"],
-  ["pending", "info", "fi-rr-circle-dashed", "bg-badge-info-bg"],
-  ["on hold", "info", "fi-rr-circle-dashed", "bg-badge-info-bg"],
-  ["on_hold", "info", "fi-rr-circle-dashed", "bg-badge-info-bg"],
+  ["pending", "pending", "fi-rr-circle-dashed", "bg-status-warning-bg"],
+  ["on hold", "pending", "fi-rr-circle-dashed", "bg-status-warning-bg"],
+  ["on_hold", "pending", "fi-rr-circle-dashed", "bg-status-warning-bg"],
   ["failed", "failed", "fi-rr-cross-circle", "bg-status-high-bg"],
+  ["cancelled", "subdued", "fi-rr-cross-circle", "bg-badge-neutral-bg"],
 ] as const
 
 describe("getPaymentStatusBadge", () => {
@@ -85,7 +87,7 @@ describe("getPaymentStatusBadge", () => {
     expect(getPaymentStatusBadge(`  ${status.toUpperCase()} `)).toEqual({ variant, icon })
   })
 
-  it.each(["Action required", "Cancelled", "Awaiting payment", "No project share", ""])(
+  it.each(["Action required", "Awaiting payment", "No project share", ""])(
     "%j is not mapped",
     (status) => {
       expect(getPaymentStatusBadge(status)).toBeUndefined()
@@ -168,13 +170,12 @@ describe("PaymentStatusBadge", () => {
 
   it.each(["on hold", "on_hold", "On hold"])("%s always reads Pending", (status) => {
     render(<PaymentStatusBadge status={status} label="On hold" />)
-    expect(screen.getByText("Pending")).toHaveClass("bg-badge-info-bg")
+    expect(screen.getByText("Pending")).toHaveClass("bg-status-warning-bg")
     expect(screen.queryByText("On hold")).toBeNull()
   })
 
   it.each([
     ["Action required", "action required"],
-    ["Cancelled", "cancelled"],
     ["Awaiting payment", "pending"],
     ["awaiting_payment", "pending"],
     ["No project share", "no project share"],

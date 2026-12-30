@@ -26,6 +26,8 @@ const badgeVariants = cva(
         neutral: "border-transparent bg-badge-neutral-bg text-badge-neutral-text",
         // Cancelled.
         subdued: "border-transparent bg-badge-neutral-bg text-badge-muted-text",
+        // Pending / on hold payments: yellow.
+        pending: "border-transparent bg-status-warning-bg text-status-warning-text",
         // Failed payments: red, distinct from the grey Cancelled.
         failed: "border-transparent bg-status-high-bg text-status-high-text",
         urgent:
