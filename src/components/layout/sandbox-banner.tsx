@@ -23,10 +23,7 @@ export function SandboxBanner() {
       <div className="flex items-center gap-2 min-w-0">
         <Icon name="fi-rr-info" className="shrink-0" />
         <span className="truncate">
-          You are exploring a sandbox project.{" "}
-          <span className="text-white/70 dark:text-inherit">
-            Data here is for demo purposes only.
-          </span>
+          You are exploring a sandbox project. Data here is for demo purposes only.
         </span>
       </div>
       <div className="flex shrink-0 items-center gap-4">
