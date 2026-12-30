@@ -28,6 +28,7 @@ import { Loader2 } from "lucide-react"
 import { Loader } from "@/components/ui/loader"
 import { Icon } from "@/components/ui/icon"
 import { RoleOptionCards } from "@/components/auth/role-option-cards"
+import { SandboxOptionCard } from "@/components/onboarding/sandbox-option-card"
 import type { UserRole } from "@/contexts/user-context"
 import { supabase } from "@/lib/supabase/client"
 import { isAnonymousUser } from "@/lib/supabase/auth-state"
@@ -48,10 +49,13 @@ import { SQUIRCLE_RADIUS } from "@/lib/constants"
  *                             Helper → project landing page (request to join)
  *             → no match:     Admin → confirm, then create (scratch / GitHub / sandbox)
  *                             Helper → "not on Githelp yet, reach out to the owners"
+ *        → (Try a sandbox: demo project created right away, no name steps;
+ *           only offered while the user has no sandbox)
  *
  * Existing members land here via the top bar ("+ Add new" / "+ New role")
  * with `?new=1`. The flow is the same except the User option is not offered:
- * everyone already has their private user context.
+ * everyone already has their private user context. The sandbox shortcut is
+ * offered here too.
  */
 type OnboardingStep =
     | "role"
@@ -64,6 +68,9 @@ type OnboardingStep =
     | "create-github"
 
 type OnboardingRole = "admin" | "helper"
+
+/** Actions started from an option card, so only that card shows a spinner. */
+type PendingAction = "sandbox" | "finish-without-project"
 
 function ProjectLogo({
     logoUrl,
@@ -92,6 +99,7 @@ export default function OnboardingPage() {
     const [selectedMatch, setSelectedMatch] = useState<ProjectSearchResult | null>(null)
     const [showShortAlternatives, setShowShortAlternatives] = useState(false)
     const [isCreating, setIsCreating] = useState(false)
+    const [pendingAction, setPendingAction] = useState<PendingAction | null>(null)
     const [githubToken, setGithubToken] = useState<string | null>(null)
     const [repoSearch, setRepoSearch] = useState("")
 
@@ -100,7 +108,7 @@ export default function OnboardingPage() {
     const createProject = useCreateProject()
     const createFromGitHub = useCreateProjectFromGitHub()
     const createSandbox = useCreateSandboxProject()
-    const { data: hasSandbox } = useHasSandbox()
+    const { data: hasSandbox, isPending: isCheckingSandbox } = useHasSandbox()
     const completeOnboarding = useCompleteOnboarding()
     const enterProject = useEnterProject()
     const { data: onboardingStatus, isLoading: onboardingStatusLoading } = useOnboardingStatus()
@@ -204,6 +212,12 @@ export default function OnboardingPage() {
         }
     }, [onboardingStatus, onboardingStatusLoading, router, isAddingRole, isCreating])
 
+    // Wait for the check to settle so the option doesn't flash for users who
+    // already have a sandbox. If the check fails, still offer it: the edge
+    // function enforces one per user. Creating the sandbox refetches the check,
+    // so keep the card (and its spinner) in place until we navigate away.
+    const showSandboxOption = pendingAction === "sandbox" || (!isCheckingSandbox && !hasSandbox)
+
     const roleOptions: UserRole[] = isAddingRole ? ["admin", "helper"] : ["admin", "helper", "user"]
 
     /**
@@ -227,6 +241,7 @@ export default function OnboardingPage() {
             return
         }
         setIsCreating(true)
+        setPendingAction("finish-without-project")
         try {
             if (!onboardingStatus?.onboardingCompleted) {
                 await completeOnboarding.mutateAsync()
@@ -238,6 +253,7 @@ export default function OnboardingPage() {
             console.error("Failed to finish onboarding:", error)
             toast.error(error instanceof Error ? error.message : "Something went wrong. Please try again.")
             setIsCreating(false)
+            setPendingAction(null)
         }
     }
 
@@ -366,6 +382,7 @@ export default function OnboardingPage() {
 
     const handleCreateSandbox = async () => {
         setIsCreating(true)
+        setPendingAction("sandbox")
         try {
             // The edge function provisions the demo data and marks onboarding
             // complete server-side, so we only refetch to pick up the changes.
@@ -382,6 +399,7 @@ export default function OnboardingPage() {
             // Only reset on failure — on success we navigate away, and
             // clearing it would re-arm the member redirect above.
             setIsCreating(false)
+            setPendingAction(null)
         }
     }
 
@@ -421,12 +439,33 @@ export default function OnboardingPage() {
                             roles={roleOptions}
                             onSelect={handleChooseRole}
                             disabled={isCreating}
-                            busyRole={isCreating ? "user" : null}
+                            busyRole={pendingAction === "finish-without-project" ? "user" : null}
                             showIcons={!isAddingRole}
                             className={isAddingRole ? "px-7" : undefined}
                         />
+                        {showSandboxOption && (
+                            <>
+                                <div className="flex items-center gap-3">
+                                    <span aria-hidden="true" className="h-px flex-1 bg-border-subtle" />
+                                    <p className="text-ui text-muted-foreground">Just want to try it out?</p>
+                                    <span aria-hidden="true" className="h-px flex-1 bg-border-subtle" />
+                                </div>
+                                <SandboxOptionCard
+                                    onSelect={handleCreateSandbox}
+                                    disabled={isCreating}
+                                    busy={pendingAction === "sandbox"}
+                                    showIcon={!isAddingRole}
+                                    className={isAddingRole ? "px-7" : undefined}
+                                />
+                            </>
+                        )}
                         {isAddingRole && (
-                            <Button variant="ghost" className="w-full" onClick={() => router.push("/")}>
+                            <Button
+                                variant="ghost"
+                                className="w-full"
+                                onClick={() => router.push("/")}
+                                disabled={isCreating}
+                            >
                                 <Icon name="fi-rr-arrow-left" />
                                 Back to Githelp
                             </Button>
@@ -825,28 +864,12 @@ export default function OnboardingPage() {
                             </div>
                         </Button>
 
-                        {!hasSandbox && (
-                            <Button
-                                onClick={handleCreateSandbox}
+                        {showSandboxOption && (
+                            <SandboxOptionCard
+                                onSelect={handleCreateSandbox}
                                 disabled={isCreating}
-                                className="group w-full h-auto py-6 flex flex-col items-start gap-2 bg-background hover:bg-surface-hover text-left border-2 border-border hover:border-brand-primary disabled:opacity-50"
-                                variant="outline"
-                            >
-                                <div className="flex items-start gap-3 w-full">
-                                    <span className="flex h-7 shrink-0 items-center">
-                                        <Icon name="fi-rr-flask" className="[--icon-size:1.2rem] text-foreground transition-colors duration-fast ease-out group-hover:text-brand-primary group-active:text-brand-primary" />
-                                    </span>
-                                    <div className="flex-1">
-                                        <div className="font-subtitle text-lg text-foreground">Try a sandbox</div>
-                                        <div className="text-sm text-muted-foreground mt-1">
-                                            Explore a demo project pre-filled with helpers, tickets, and reports
-                                        </div>
-                                    </div>
-                                    {isCreating && (
-                                        <Loader2 className="w-5 h-5 mt-1 animate-spin text-muted-foreground flex-shrink-0" />
-                                    )}
-                                </div>
-                            </Button>
+                                busy={pendingAction === "sandbox"}
+                            />
                         )}
                     </CardContent>
                 </Card>
