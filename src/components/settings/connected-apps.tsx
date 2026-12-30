@@ -1,7 +1,9 @@
 "use client"
 
 import { formatDate } from "@/lib/format"
+import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ListSkeleton } from "@/components/ui/skeleton"
 import { Icon } from "@/components/ui/icon"
 import { toast } from "sonner"
@@ -35,8 +37,9 @@ export function ConnectedApps() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["oauth-grants"] }),
   })
 
+  const [confirmingId, setConfirmingId] = useState<string | null>(null)
+
   const handleRevoke = async (grant: Grant) => {
-    if (!window.confirm(`Disconnect ${grant.client.name}? It loses access to GitHelp within an hour.`)) return
     try {
       await revoke.mutateAsync(grant.client.id)
       toast.success("Disconnected")
@@ -71,32 +74,38 @@ export function ConnectedApps() {
 
   return (
     <div>
-    <div className="divide-y divide-border-subtle">
-      {grants.map((grant) => (
-        <div key={grant.client.id} className="flex items-center justify-between gap-3 py-3">
-          <div className="min-w-0">
-            <p className="text-sm text-foreground truncate">
-              <Icon name="fi-rr-plug" size={3.5} className="inline mr-1 text-muted-foreground" />
-              <span className="font-medium">{grant.client.name || "Unnamed app"}</span>
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Connected {formatDate(grant.granted_at)}
-            </p>
+      <div className="divide-y divide-border-subtle">
+        {grants.map((grant) => (
+          <div key={grant.client.id} className="flex items-center justify-between gap-3 py-3">
+            <div className="min-w-0">
+              <p className="text-sm text-foreground truncate">
+                <span className="font-medium">{grant.client.name || "Unnamed app"}</span>
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Connected {formatDate(grant.granted_at)}
+              </p>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setConfirmingId(grant.client.id)}
+              disabled={revoke.isPending}
+              aria-label={`Disconnect ${grant.client.name}`}
+            >
+              <Icon name="fi-rr-trash" size={3.5} className="text-muted-foreground" />
+            </Button>
+            <ConfirmDialog
+              open={confirmingId === grant.client.id}
+              onOpenChange={(o) => setConfirmingId(o ? grant.client.id : null)}
+              title={`Disconnect ${grant.client.name || "this app"}?`}
+              description="It loses access to GitHelp within an hour."
+              confirmLabel="Disconnect"
+              onConfirm={() => handleRevoke(grant)}
+            />
           </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => handleRevoke(grant)}
-            loading={revoke.isPending && revoke.variables === grant.client.id}
-            disabled={revoke.isPending}
-            aria-label={`Disconnect ${grant.client.name}`}
-          >
-            <Icon name="fi-rr-trash" size={3.5} className="text-muted-foreground" />
-          </Button>
-        </div>
-      ))}
-    </div>
-    {note}
+        ))}
+      </div>
+      {note}
     </div>
   )
 }

@@ -8,6 +8,7 @@ vi.mock("@/hooks/useApiAccess", () => ({
 }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }))
 
+import { formatDateTime } from "@/lib/format"
 import { CompletionBanner, completionAutoAcceptDate, type CompletionTicket } from "./completion-banner"
 
 const base: CompletionTicket = {
@@ -227,17 +228,13 @@ describe("CompletionBanner", () => {
 
 describe("completionAutoAcceptDate", () => {
   it("is exactly 72 hours after the proposal (the server's clock)", () => {
-    const expected = new Date(Date.parse("2026-10-24T12:00:00Z") + 72 * 3600_000).toLocaleString(undefined, {
-      weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
-    })
+    const expected = formatDateTime(new Date(Date.parse("2026-10-24T12:00:00Z") + 72 * 3600_000))
     // Spans the EU DST change on Oct 25.
     expect(completionAutoAcceptDate("2026-10-24T12:00:00Z")).toBe(expected)
   })
 
   it("is three days after the proposal", () => {
-    const expected = new Date("2026-10-04T10:00:00Z").toLocaleString(undefined, {
-      weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
-    })
+    const expected = formatDateTime(new Date("2026-10-04T10:00:00Z"))
     expect(completionAutoAcceptDate("2026-10-01T10:00:00Z")).toBe(expected)
     expect(completionAutoAcceptDate(null)).toBeNull()
     expect(completionAutoAcceptDate("not a date")).toBeNull()

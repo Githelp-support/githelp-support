@@ -2,9 +2,9 @@
 
 import { Suspense, useEffect, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Loader2 } from "lucide-react"
 import { Icon } from "@/components/ui/icon"
 import type { OAuthAuthorizationDetails } from "@supabase/supabase-js"
+import { Loader } from "@/components/ui/loader"
 import { Logo } from "@/components/brand/logo"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -105,7 +105,7 @@ function ConsentContent() {
   if (state.kind === "loading" || state.kind === "redirecting") {
     return (
       <div className="flex flex-col items-center gap-3 text-sm text-muted-foreground">
-        <Loader2 className="w-8 h-8 animate-spin text-brand-primary" />
+        <Loader />
         {state.kind === "redirecting" && <p>Returning you to your app…</p>}
       </div>
     )
@@ -115,7 +115,7 @@ function ConsentContent() {
     return (
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle className="text-xl">Couldn&apos;t connect</CardTitle>
+          <CardTitle className="text-2xl font-medium">Couldn&apos;t connect</CardTitle>
           <CardDescription>{state.message}</CardDescription>
         </CardHeader>
       </Card>
@@ -133,10 +133,12 @@ function ConsentContent() {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={details.client.logo_uri} alt="" className="w-10 h-10 rounded-md border border-border object-contain" />
           ) : (
-            <Icon name="fi-rr-shield-check" className="w-10 h-10 text-brand-primary" />
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-brand-primary/10 text-brand-primary">
+              <Icon name="fi-rr-shield-check" size={5} />
+            </div>
           )}
           <div className="min-w-0">
-            <CardTitle className="text-xl truncate">Connect {clientName}</CardTitle>
+            <CardTitle className="text-2xl font-medium">Connect {clientName}</CardTitle>
             <CardDescription className="truncate">
               {details.client?.uri ? hostOf(details.client.uri) : hostOf(details.redirect_uri)}
             </CardDescription>
@@ -168,7 +170,7 @@ function ConsentContent() {
           disconnect it any time under Settings → API &amp; AI.
         </p>
         <div className="flex gap-2 pt-1">
-          <Button variant="lavender" onClick={() => decide(true)} loading={deciding === "approve"} disabled={deciding !== null} className="flex-1">
+          <Button variant="brand" onClick={() => decide(true)} loading={deciding === "approve"} disabled={deciding !== null} className="flex-1">
             Allow
           </Button>
           <Button variant="outline" onClick={() => decide(false)} loading={deciding === "deny"} disabled={deciding !== null} className="flex-1">
@@ -185,7 +187,7 @@ export default function OAuthConsentPage() {
     <div className="min-h-screen flex items-center justify-center bg-page-muted p-4">
       <div className="flex flex-col items-center gap-6 w-full max-w-md">
         <Logo className="w-[50px] h-[50px]" />
-        <Suspense fallback={<Loader2 className="w-8 h-8 animate-spin text-brand-primary" />}>
+        <Suspense fallback={<Loader />}>
           <ConsentContent />
         </Suspense>
       </div>

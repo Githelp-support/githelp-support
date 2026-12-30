@@ -10,6 +10,7 @@ import { AttachImageModal } from "@/components/ticket-chat/attach-image-modal"
 import { EndTicketDrawer } from "@/components/drawers/end-ticket-drawer"
 import { cn } from "@/lib/utils"
 import { EndSessionRequestedHelperBanner } from "@/components/ticket-chat/end-session-request"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { CompletionBanner } from "@/components/ticket-chat/completion-banner"
 import { apiSenderBadge } from "@/components/ticket-chat/ticket-chat"
 import { LogTimeDrawer, type TimeEntry } from "@/components/drawers/log-time-drawer"
@@ -225,6 +226,7 @@ export default function TicketDetailPage() {
   const { data: projectRole } = useProjectRole(projectId || undefined)
   const isAdmin = projectRole === "admin"
   const completion = useTicketCompletion()
+  const [confirmTakeOver, setConfirmTakeOver] = useState(false)
   const addSelfAsHelper = useAddSelfAsHelper()
 
   // Active tickets sidebar — Admins see every `claimed`/`in-progress` ticket
@@ -1451,34 +1453,39 @@ export default function TicketDetailPage() {
             )}
 
             {isFixedAnswer && !isTicketEnded && (
-              <div className="mx-4 mb-2 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-muted-foreground">
-                  The project&apos;s AI agent is answering this ticket{ticket?.agent_usage ? " and bills by token usage" : " at a fixed price"}. It is completed when the
-                  customer accepts the answer, so End session is not available here.
-                </p>
+              <div
+                role="status"
+                className="mx-4 mb-3 flex items-start gap-3 rounded-lg animate-enter border border-border bg-card px-4 py-3"
+              >
+                <Icon name="fi-rr-robot" className="mt-0.5 shrink-0 text-muted-foreground" />
+                <div className="flex-1 text-sm leading-relaxed text-foreground">
+                  <p className="font-medium">The project&apos;s AI agent is answering this ticket.</p>
+                  <p className="text-muted-foreground">
+                    It bills {ticket?.agent_usage ? "by token usage" : "a fixed price"}. The ticket is completed when the
+                    customer accepts the answer, so End session is not available here.
+                  </p>
+                </div>
                 {isAdmin && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="cursor-pointer"
-                    disabled={completion.isPending}
-                    onClick={async () => {
-                      if (
-                        !window.confirm(
-                          "Take this ticket over from the AI agent? You become the helper on it and continue the conversation; the agent stops answering, its payment hold is released and the ticket switches to normal time-based billing.",
-                        )
-                      ) return
-                      try {
-                        await completion.mutateAsync({ action: "take_over", ticket_id: ticketId })
-                        toast.success("You've taken over this ticket — it's now billed by time")
-                      } catch (e) {
-                        toast.error(e instanceof Error ? e.message : "Could not take over the ticket")
-                      }
-                    }}
-                  >
-                    Take over from AI agent
+                  <Button variant="outline" className="shrink-0" onClick={() => setConfirmTakeOver(true)} disabled={completion.isPending}>
+                    Take over
                   </Button>
                 )}
+                <ConfirmDialog
+                  open={confirmTakeOver}
+                  onOpenChange={setConfirmTakeOver}
+                  title="Take this ticket over from the AI agent?"
+                  description="You become the helper on it and continue the conversation. The agent stops answering, its payment hold is released and the ticket switches to normal time-based billing."
+                  confirmLabel="Take over"
+                  variant="brand"
+                  onConfirm={async () => {
+                    try {
+                      await completion.mutateAsync({ action: "take_over", ticket_id: ticketId })
+                      toast.success("You've taken over this ticket — it's now billed by time")
+                    } catch (e) {
+                      toast.error(e instanceof Error ? e.message : "Could not take over the ticket")
+                    }
+                  }}
+                />
               </div>
             )}
 

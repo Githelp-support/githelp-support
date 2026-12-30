@@ -690,7 +690,7 @@ export default function ReportsSupportPage() {
                           )}
                           <div className="text-xs text-muted-foreground" title={row.ticketTitle}>
                             {row.agentAnswer && (
-                              <Badge variant="outline" className="mr-1">AI agent</Badge>
+                              <Badge variant="type" className="mr-1">AI agent</Badge>
                             )}
                             {ticketPreview(row.ticketTitle)}
                           </div>

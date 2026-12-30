@@ -1,49 +1,78 @@
 "use client"
 
-import { formatDate } from "@/lib/format"
 import { useState } from "react"
 import { toast } from "sonner"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { EmptyState } from "@/components/ui/empty-state"
+import { ErrorState } from "@/components/ui/error-state"
 import { Input } from "@/components/ui/input"
+import { ListHeader, ListRow } from "@/components/ui/list"
+import { ListSkeleton } from "@/components/ui/skeleton"
+import { formatDate } from "@/lib/format"
 import {
   type StaffApplication,
   useApproveApplication,
   useHelperApplications,
   useRejectApplication,
 } from "@/hooks/useStaff"
+import { StatusFilter } from "@/components/staff/status-filter"
 import { demandPagePath } from "@/components/unlisted/repo"
 
-const STATUS_FILTERS = ["pending", "approved", "rejected", "withdrawn"] as const
+const STATUSES = { pending: "Pending", approved: "Approved", rejected: "Rejected", withdrawn: "Withdrawn" }
+const COLUMNS = "grid grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)_6rem_6rem] items-center gap-6"
 
 /** Independent-helper applications: check the GitHub evidence, then approve or reject. */
 export function HelperApplications() {
   const [status, setStatus] = useState<string>("pending")
-  const { data: items = [], isLoading, error } = useHelperApplications(status)
+  const { data: items = [], isLoading, error, refetch } = useHelperApplications(status)
+  const [openId, setOpenId] = useState<string | null>(null)
 
   return (
-    <div>
-      <div className="flex flex-wrap gap-2 mb-4">
-        {STATUS_FILTERS.map((s) => (
-          <Button key={s} size="sm" variant={s === status ? "lavender" : "outline"} className="cursor-pointer" onClick={() => setStatus(s)}>
-            {s}
-          </Button>
-        ))}
-      </div>
-      {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
-      {error && <p className="text-sm text-destructive">{error instanceof Error ? error.message : "Could not load applications"}</p>}
-      {!isLoading && !error && items.length === 0 && <p className="text-sm text-muted-foreground">Nothing here.</p>}
-      <div className="space-y-3">
-        {items.map((item) => <ApplicationRow key={item.id} item={item} />)}
-      </div>
+    <div className="space-y-4">
+      <StatusFilter value={status} onChange={setStatus} options={STATUSES} />
+      <Card className="gap-0 overflow-x-auto py-0">
+        {isLoading ? (
+          <ListSkeleton />
+        ) : error ? (
+          <ErrorState description={error instanceof Error ? error.message : "Could not load applications"} onRetry={() => void refetch()} />
+        ) : items.length === 0 ? (
+          <EmptyState icon="fi-rr-user" title="No applications" description="There are none with this status." />
+        ) : (
+          <>
+            <ListHeader>
+              <div className={COLUMNS}>
+                <span>Applicant</span>
+                <span>Project</span>
+                <span className="text-right">Merged PRs</span>
+                <span>Applied</span>
+                <span />
+              </div>
+            </ListHeader>
+            <div className="divide-y divide-border-subtle">
+              {items.map((item) => (
+                <ApplicationRow
+                  key={item.id}
+                  item={item}
+                  open={openId === item.id}
+                  onToggle={() => setOpenId(openId === item.id ? null : item.id)}
+                />
+              ))}
+            </div>
+          </>
+        )}
+      </Card>
     </div>
   )
 }
 
-function ApplicationRow({ item }: { item: StaffApplication }) {
+function ApplicationRow({ item, open, onToggle }: { item: StaffApplication; open: boolean; onToggle: () => void }) {
   const approve = useApproveApplication()
   const reject = useRejectApplication()
   const [reason, setReason] = useState("")
   const evidence = item.evidence
+  const applicant = item.user.name ?? item.user.email ?? "Unknown user"
 
   const doApprove = async () => {
     try {
@@ -68,47 +97,64 @@ function ApplicationRow({ item }: { item: StaffApplication }) {
   }
 
   return (
-    <div className="border border-border rounded-lg p-4 bg-card space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="font-medium text-foreground">
-            {item.user.name ?? item.user.email ?? "Unknown user"}
-            {item.user.github_login ? (
-              <a href={`https://github.com/${item.user.github_login}`} target="_blank" rel="noreferrer" className="ml-2 text-xs underline">
-                @{item.user.github_login}
-              </a>
-            ) : (
-              <span className="ml-2 text-xs text-status-warning-text">no GitHub account linked</span>
-            )}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            for{" "}
-            <a href={demandPagePath(item.repo)} target="_blank" rel="noreferrer" className="underline">{item.repo}</a>
-            {" · "}applied {formatDate(item.created_at)}
-          </p>
+    <div>
+      <ListRow className={COLUMNS}>
+        <div className="min-w-0">
+          <p className="truncate font-medium text-foreground">{applicant}</p>
+          {item.user.github_login ? (
+            <a
+              href={`https://github.com/${item.user.github_login}`}
+              target="_blank"
+              rel="noreferrer"
+              className="text-xs text-muted-foreground hover:underline"
+            >
+              @{item.user.github_login}
+            </a>
+          ) : (
+            <p className="text-xs text-status-warning-text">No GitHub account linked</p>
+          )}
         </div>
-        <span className="text-xs rounded px-2 py-0.5 bg-muted text-foreground">{item.status}</span>
-      </div>
-      <p className="text-sm text-foreground whitespace-pre-wrap">{item.motivation}</p>
-      <p className="text-xs text-muted-foreground">
-        Evidence: {evidence.merged_prs ?? "?"} merged PRs · {evidence.commits ?? "?"} commits ·{" "}
-        {evidence.github_login_verified ? "GitHub account verified (linked)" : "GitHub login self-reported"}
-        {evidence.profile_url && (
-          <>
-            {" · "}
-            <a href={evidence.profile_url} target="_blank" rel="noreferrer" className="underline">contributions</a>
-          </>
-        )}
-      </p>
-      {item.status === "pending" && (
-        <div className="flex flex-wrap items-end gap-2 pt-1">
-          <Button size="sm" variant="lavender" className="cursor-pointer" disabled={approve.isPending} onClick={() => void doApprove()}>
-            Approve
-          </Button>
-          <Input placeholder="Reason for rejecting" value={reason} onChange={(e) => setReason(e.target.value)} className="w-56 h-8" />
-          <Button size="sm" variant="outline" className="cursor-pointer" disabled={reject.isPending} onClick={() => void doReject()}>
-            Reject
-          </Button>
+        <a href={demandPagePath(item.repo)} target="_blank" rel="noreferrer" className="truncate font-mono hover:underline">
+          {item.repo}
+        </a>
+        <span className="text-right tabular-nums">{evidence.merged_prs ?? "?"}</span>
+        <span className="tabular-nums">{formatDate(item.created_at)}</span>
+        <Button size="sm" variant="outline" className="justify-self-end" aria-expanded={open} aria-label={`${open ? "Close" : "Review"} ${applicant}`} onClick={onToggle}>
+          {open ? "Close" : item.status === "pending" ? "Review" : "View"}
+        </Button>
+      </ListRow>
+      {open && (
+        <div className="space-y-4 border-t border-border-subtle px-6 py-5">
+          <p className="text-sm whitespace-pre-wrap text-foreground">{item.motivation}</p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground">
+            <Badge variant={evidence.github_login_verified ? "success" : "neutral"}>
+              {evidence.github_login_verified ? "GitHub account verified" : "GitHub login self-reported"}
+            </Badge>
+            <span>{evidence.merged_prs ?? "?"} merged PRs</span>
+            <span>{evidence.commits ?? "?"} commits</span>
+            {evidence.profile_url && (
+              <a href={evidence.profile_url} target="_blank" rel="noreferrer" className="underline">
+                See contributions
+              </a>
+            )}
+          </div>
+          {item.status === "pending" && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="lavender" loading={approve.isPending} disabled={reject.isPending} onClick={() => void doApprove()}>
+                Approve
+              </Button>
+              <Input
+                placeholder="Reason for rejecting"
+                aria-label="Reason for rejecting"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                className="w-56"
+              />
+              <Button variant="outline" loading={reject.isPending} disabled={approve.isPending} onClick={() => void doReject()}>
+                Reject
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </div>

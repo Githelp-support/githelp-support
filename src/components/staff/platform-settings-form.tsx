@@ -4,7 +4,9 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { ErrorState } from "@/components/ui/error-state"
+import { FormField } from "@/components/ui/form-field"
+import { ListSkeleton } from "@/components/ui/skeleton"
 import { type PlatformSettings, usePlatformSettings, useUpdatePlatformSettings } from "@/hooks/useStaff"
 import { dollarsToCents } from "@/components/unlisted/repo"
 
@@ -12,9 +14,9 @@ const centsToInput = (cents: number) => (cents / 100).toFixed(2)
 
 /** GitHelp-wide defaults for unclaimed projects and outreach. */
 export function PlatformSettingsForm() {
-  const { data: settings, isLoading, error } = usePlatformSettings()
-  if (isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>
-  if (error || !settings) return <p className="text-sm text-destructive">Could not load settings.</p>
+  const { data: settings, isLoading, error, refetch } = usePlatformSettings()
+  if (isLoading) return <ListSkeleton />
+  if (error || !settings) return <ErrorState onRetry={() => void refetch()} />
   return <SettingsEditor settings={settings} />
 }
 
@@ -67,18 +69,16 @@ function SettingsEditor({ settings }: { settings: PlatformSettings }) {
   }
 
   const field = (key: string, label: string, hint?: string) => (
-    <div className="space-y-1">
-      <Label htmlFor={`setting-${key}`}>{label}</Label>
-      <Input id={`setting-${key}`} value={form[key] ?? ""} onChange={set(key)} inputMode="decimal" className="max-w-[180px]" />
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-    </div>
+    <FormField label={label} id={`setting-${key}`} hint={hint}>
+      <Input id={`setting-${key}`} value={form[key] ?? ""} onChange={set(key)} inputMode="decimal" className="max-w-44" />
+    </FormField>
   )
 
   return (
-    <form onSubmit={save} className="space-y-5 max-w-xl">
-      <div>
-        <h3 className="text-sm font-semibold text-foreground mb-2">Default pricing for unclaimed projects (USD)</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <form onSubmit={save} className="max-w-3xl divide-y divide-border-subtle">
+      <section className="pb-8">
+        <h2 className="mb-4 text-base font-subtitle text-foreground">Default pricing for unclaimed projects (USD)</h2>
+        <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-3">
           {field("unlisted_start_price", "Start price")}
           {field("unlisted_price_minute_first_60", "Per minute, first hour")}
           {field("unlisted_price_minute_after_60", "Per minute, after an hour")}
@@ -86,14 +86,17 @@ function SettingsEditor({ settings }: { settings: PlatformSettings }) {
         <p className="text-xs text-muted-foreground mt-2">
           Applies to new tickets on projects not yet claimed by their maintainers. Changing it doesn&apos;t affect open holds.
         </p>
-      </div>
-      {field("unlisted_default_estimated_minutes", "Estimated minutes for the card hold")}
-      {field("independent_helper_percentage", "Independent helper share (%)", "Of each payment after Stripe's fee; GitHelp keeps the rest.")}
-      {field("outreach_threshold_requests", "Requests before an invitation is queued")}
-      {field("outreach_cooldown_days", "Days between invitations to the same repository")}
-      <Button type="submit" variant="lavender" className="cursor-pointer" disabled={update.isPending}>
-        {update.isPending ? "Saving…" : "Save settings"}
-      </Button>
+      </section>
+      <section className="space-y-5 pt-8">
+        <h2 className="text-base font-subtitle text-foreground">Tickets, helpers and outreach</h2>
+        {field("unlisted_default_estimated_minutes", "Estimated minutes for the card hold")}
+        {field("independent_helper_percentage", "Independent helper share (%)", "Of each payment after Stripe's fee; GitHelp keeps the rest.")}
+        {field("outreach_threshold_requests", "Requests before an invitation is queued")}
+        {field("outreach_cooldown_days", "Days between invitations to the same repository")}
+        <Button type="submit" variant="lavender" loading={update.isPending}>
+          Save settings
+        </Button>
+      </section>
     </form>
   )
 }

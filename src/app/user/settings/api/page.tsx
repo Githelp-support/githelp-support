@@ -12,13 +12,13 @@ export default function ApiSettingsPage() {
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       <Header
-        title="API & AI assistants"
+        title="API & AI"
         subtitle="Let Claude Code, Cursor or your own agents get support on your behalf"
       />
 
-      <main className="flex-1 overflow-y-auto px-14 pt-6 pb-10">
+      <main className="flex-1 overflow-y-auto px-14 pt-2 pb-10">
         <div className="max-w-3xl divide-y divide-border-subtle">
-          <section className="py-8 first:pt-0 last:pb-0">
+          <section className="py-6">
             <h2 className="text-base font-subtitle text-foreground mb-1">Connect an AI assistant</h2>
             <p className="text-sm text-muted-foreground mb-3">
               GitHelp runs an MCP server. Once connected, your AI assistant can find a project&apos;s support
@@ -41,7 +41,7 @@ export default function ApiSettingsPage() {
             </p>
           </section>
 
-          <section className="py-8 first:pt-0 last:pb-0">
+          <section className="py-6">
             <h2 className="text-base font-subtitle text-foreground mb-1">Connect without a key (recommended)</h2>
             <p className="text-sm text-muted-foreground mb-4">
               Add the server, then sign in to GitHelp when your assistant asks. You approve the connection once
@@ -59,7 +59,7 @@ export default function ApiSettingsPage() {
             <ConnectedApps />
           </section>
 
-          <section className="py-8 first:pt-0 last:pb-0">
+          <section className="py-6">
             <h2 className="text-base font-subtitle text-foreground mb-1">API keys</h2>
             <p className="text-sm text-muted-foreground mb-5">
               For clients without sign-in support, CI jobs or scripts. Each key acts as you — create one per

@@ -16,7 +16,7 @@ export function AgentPayoutWarning({ projectId }: { projectId: string }) {
   const { data } = useProjectAgentsOverview(projectId)
   if (!data || data.payouts_ready || data.agents.length === 0) return null
   return (
-    <div className="mb-5 flex gap-3 rounded-lg border border-status-warning-text/40 bg-status-warning-bg p-3 text-sm text-foreground">
+    <div className="mb-5 flex gap-3 rounded-lg border border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40 p-4 text-sm text-foreground">
       <Icon name="fi-rr-triangle-warning" className="mt-0.5 shrink-0" />
       <p>
         Agent earnings are held until your organization connects a payout account.{" "}

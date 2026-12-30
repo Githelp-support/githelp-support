@@ -23,7 +23,7 @@ interface RatesAndDetailsContentProps {
 function formatAgentPrice(agent: AgentPricing): string {
   const cents = agent.price_per_answer_smallest_unit
   if (cents <= 0) return "Free"
-  return `${isUsagePriced(agent) ? "Up to " : ""}$${(cents / 100).toFixed(2)}`
+  return `${isUsagePriced(agent) ? "Up to " : ""}${(cents / 100).toFixed(2)} USD`
 }
 
 /**

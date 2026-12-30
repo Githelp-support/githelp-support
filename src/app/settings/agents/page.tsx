@@ -17,9 +17,9 @@ export default function AgentsSettingsPage() {
     <div className="flex-1 flex flex-col overflow-hidden">
       <Header title="AI agents" subtitle="Let your own AI agents answer support tickets for this project" />
 
-      <main className="flex-1 overflow-y-auto px-14 pt-6 pb-10">
+      <main className="flex-1 overflow-y-auto px-14 pt-2 pb-10">
         <div className="max-w-3xl divide-y divide-border-subtle">
-          <section className="py-8 first:pt-0 last:pb-0">
+          <section className="py-6">
             <h2 className="text-base font-subtitle text-foreground mb-1">Project agents</h2>
             <p className="text-sm text-muted-foreground mb-5">
               An agent connects to the GitHelp MCP server with its own API key. It can claim new tickets, chat
@@ -42,12 +42,12 @@ export default function AgentsSettingsPage() {
 
           {selectedProjectId && (
             <>
-              <section className="py-8 first:pt-0 last:pb-0">
+              <section className="py-6">
                 <h2 className="text-base font-subtitle text-foreground mb-4">Routing</h2>
                 <AgentHeadStartSetting key={selectedProjectId} projectId={selectedProjectId} />
               </section>
 
-              <section className="py-8 first:pt-0 last:pb-0">
+              <section className="py-6">
                 <h2 className="text-base font-subtitle text-foreground mb-1">README badge</h2>
                 <ReadmeBadgeCard projectId={selectedProjectId} />
               </section>

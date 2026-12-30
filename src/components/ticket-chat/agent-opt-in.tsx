@@ -82,7 +82,7 @@ export function AgentOptIn({ ticket, className }: { ticket: AgentOptInTicket; cl
   return (
     <div
       className={cn(
-        "mx-4 mb-3 flex items-start gap-3 rounded-[10px] border border-border bg-muted/40 px-4 py-3",
+        "mx-4 mb-3 flex items-start gap-3 rounded-lg animate-enter border border-border bg-card px-4 py-3",
         className,
       )}
       data-testid="agent-opt-in"
@@ -99,7 +99,7 @@ export function AgentOptIn({ ticket, className }: { ticket: AgentOptInTicket; cl
             <Button
               variant="link"
               size="sm"
-              className="h-auto px-0 cursor-pointer"
+              className="h-auto px-0"
               disabled={setPreference.isPending}
               onClick={() => void save("human")}
             >
@@ -119,16 +119,14 @@ export function AgentOptIn({ ticket, className }: { ticket: AgentOptInTicket; cl
                 <Input
                   value={budget}
                   onChange={(e) => setBudget(e.target.value)}
-                  placeholder="Max price (USD, optional)"
+                  placeholder="Max price in USD"
                   inputMode="decimal"
-                  className="h-8 w-48 bg-background"
+                  className="w-48"
                   aria-label="Maximum price for an AI agent answer"
                 />
               )}
               <Button
-                size="sm"
                 variant="outline"
-                className="cursor-pointer"
                 disabled={setPreference.isPending}
                 onClick={() => void save("any")}
               >

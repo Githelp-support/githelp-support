@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { EmptyState } from "@/components/ui/empty-state"
 import { ErrorState } from "@/components/ui/error-state"
 import { ListSkeleton } from "@/components/ui/skeleton"
@@ -46,6 +47,7 @@ function AgentWebhooks({ agentId }: { agentId: string }) {
   const testWebhook = useTestApiWebhook(agentId)
   const [url, setUrl] = useState("")
   const [secret, setSecret] = useState<string | null>(null)
+  const [removingId, setRemovingId] = useState<string | null>(null)
 
   const handleCreate = async () => {
     const trimmed = url.trim()
@@ -81,7 +83,7 @@ function AgentWebhooks({ agentId }: { agentId: string }) {
         </div>
       )}
       {isLoading ? (
-        <p className="text-sm text-muted-foreground py-2">Loading webhooks…</p>
+        <ListSkeleton rows={1} avatar={false} badge={false} />
       ) : error ? (
         <p className="text-sm text-destructive py-2">Could not load webhooks: {error.message}</p>
       ) : webhooks.length === 0 ? (
@@ -101,7 +103,6 @@ function AgentWebhooks({ agentId }: { agentId: string }) {
                 <Button
                   variant="outline"
                   size="sm"
-                  aria-label="Send a test event"
                   onClick={async () => {
                     try {
                       await testWebhook.mutateAsync(hook.id)
@@ -113,21 +114,29 @@ function AgentWebhooks({ agentId }: { agentId: string }) {
                   disabled={testWebhook.isPending}
                 >
                   <Icon name="fi-rr-paper-plane" size={3.5} />
+                  Test
                 </Button>
                 <Button
                   variant="ghost"
                   size="sm"
                   aria-label="Remove webhook"
                   disabled={deleteWebhook.isPending}
-                  onClick={() => {
-                    if (!window.confirm("Remove this webhook? The agent stops receiving callbacks there.")) return
-                    deleteWebhook.mutate(hook.id, {
-                      onError: (e) => toast.error(e instanceof Error ? e.message : "Could not remove the webhook"),
-                    })
-                  }}
+                  onClick={() => setRemovingId(hook.id)}
                 >
                   <Icon name="fi-rr-trash" size={3.5} className="text-muted-foreground" />
                 </Button>
+                <ConfirmDialog
+                  open={removingId === hook.id}
+                  onOpenChange={(o) => setRemovingId(o ? hook.id : null)}
+                  title="Remove this webhook?"
+                  description="The agent stops receiving callbacks there."
+                  confirmLabel="Remove"
+                  onConfirm={() =>
+                    deleteWebhook
+                      .mutateAsync(hook.id)
+                      .catch((e) => toast.error(e instanceof Error ? e.message : "Could not remove the webhook"))
+                  }
+                />
               </div>
             </div>
           ))}
@@ -160,6 +169,7 @@ function AgentRow({
   const deleteAgent = useDeleteAgent(projectId)
   const justCreated = newKey !== undefined
   const [open, setOpen] = useState(justCreated)
+  const [confirming, setConfirming] = useState<"off" | "delete" | null>(null)
   const [showSetup, setShowSetup] = useState(justCreated || !agent.last_seen_at || agent.last_check?.ok === false)
   const [name, setName] = useState(agent.name)
   const [description, setDescription] = useState(agent.description ?? "")
@@ -201,37 +211,23 @@ function AgentRow({
     }
   }
 
-  const handleToggle = (checked: boolean) => {
-    if (
-      !checked &&
-      !window.confirm(
-        `Turn off ${agent.name}? Tickets it is working on are handed to your human helpers, and it can't take those tickets back when you turn it on again.`,
+  const setEnabled = async (enabled: boolean) => {
+    try {
+      const result = await updateAgent.mutateAsync({ agentId: agent.id, enabled })
+      const handed = result?.tickets_handed_over ?? 0
+      toast.success(
+        enabled
+          ? `${agent.name} is on`
+          : handed
+          ? `${agent.name} is off — ${handed} open ticket${handed === 1 ? "" : "s"} handed to human helpers`
+          : `${agent.name} is off`,
       )
-    ) return
-    updateAgent.mutate(
-      { agentId: agent.id, enabled: checked },
-      {
-        onSuccess: (result) => {
-          const handed = result?.tickets_handed_over ?? 0
-          toast.success(
-            checked
-              ? `${agent.name} is on`
-              : handed
-              ? `${agent.name} is off — ${handed} open ticket${handed === 1 ? "" : "s"} handed to human helpers`
-              : `${agent.name} is off`,
-          )
-        },
-        onError: (e) => toast.error(e instanceof Error ? e.message : "Could not update the agent"),
-      },
-    )
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not update the agent")
+    }
   }
 
   const handleDelete = async () => {
-    if (
-      !window.confirm(
-        `Delete ${agent.name}? Its API keys and webhooks stop working, and tickets it is working on are handed to your human helpers.`,
-      )
-    ) return
     try {
       const result = await deleteAgent.mutateAsync(agent.id)
       const handed = result?.tickets_handed_over ?? 0
@@ -247,7 +243,9 @@ function AgentRow({
         <button
           type="button"
           aria-expanded={open}
-          className="flex items-center gap-2 min-w-0 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40" onClick={() => setOpen((v) => !v)}>
+          className="flex items-center gap-2 min-w-0 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40"
+          onClick={() => setOpen((v) => !v)}
+        >
           {open ? <Icon name="fi-rr-angle-small-down" className="shrink-0" /> : <Icon name="fi-rr-angle-small-right" className="shrink-0" />}
           <Icon name="fi-rr-robot" className="shrink-0 text-muted-foreground" />
           <div className="min-w-0">
@@ -275,13 +273,31 @@ function AgentRow({
             checked={agent.enabled}
             disabled={updateAgent.isPending}
             aria-label={agent.enabled ? "Disable agent" : "Enable agent"}
-            onCheckedChange={handleToggle}
+            onCheckedChange={(checked) => (checked ? void setEnabled(true) : setConfirming("off"))}
           />
-          <Button variant="ghost" size="sm" onClick={handleDelete} disabled={deleteAgent.isPending} aria-label={`Delete ${agent.name}`}>
+          <Button variant="ghost" size="sm" onClick={() => setConfirming("delete")} disabled={deleteAgent.isPending} aria-label={`Delete ${agent.name}`}>
             <Icon name="fi-rr-trash" size={3.5} className="text-muted-foreground" />
           </Button>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirming === "off"}
+        onOpenChange={(o) => setConfirming(o ? "off" : null)}
+        title={`Turn off ${agent.name}?`}
+        description="Tickets it is working on are handed to your human helpers, and it can't take those tickets back when you turn it on again."
+        confirmLabel="Turn off"
+        variant="brand"
+        onConfirm={() => setEnabled(false)}
+      />
+      <ConfirmDialog
+        open={confirming === "delete"}
+        onOpenChange={(o) => setConfirming(o ? "delete" : null)}
+        title={`Delete ${agent.name}?`}
+        description="Its API keys and webhooks stop working, and tickets it is working on are handed to your human helpers."
+        confirmLabel="Delete"
+        onConfirm={handleDelete}
+      />
 
       {open && (
         <div className="mt-3 ml-6 divide-y divide-border-subtle *:py-5 *:first:pt-0">
@@ -431,15 +447,22 @@ export function AgentsManager({ projectId }: { projectId: string }) {
             <AccordionItem value="more">
               <AccordionTrigger className="py-1 text-ui">More options</AccordionTrigger>
               <AccordionContent className="space-y-5 px-1 pt-3 pb-1">
-              <FormField label="Description (shown to customers)" id={`${id}-description`}>
-                <Input id={`${id}-description`} value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Answers usage and configuration questions about the library"
-                />
-              </FormField>
-              <FormField label="Max tickets at once" id={`${id}-max-tickets-at-once`} className="max-w-xs">
-                <Input id={`${id}-max-tickets-at-once`} value={maxConcurrent} onChange={(e) => setMaxConcurrent(e.target.value)} inputMode="numeric" />
-              </FormField>
+                <FormField label="Description (shown to customers)" id={`${id}-description`}>
+                  <Input
+                    id={`${id}-description`}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Answers usage and configuration questions about the library"
+                  />
+                </FormField>
+                <FormField label="Max tickets at once" id={`${id}-max-tickets-at-once`} className="max-w-xs">
+                  <Input
+                    id={`${id}-max-tickets-at-once`}
+                    value={maxConcurrent}
+                    onChange={(e) => setMaxConcurrent(e.target.value)}
+                    inputMode="numeric"
+                  />
+                </FormField>
               </AccordionContent>
             </AccordionItem>
           </Accordion>

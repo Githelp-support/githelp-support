@@ -12,7 +12,7 @@ export function UnclaimedProjectNotice({ projectId }: { projectId: string | null
   if (!unclaimed) return null
   return (
     <div
-      className="mx-4 mt-3 flex items-start gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground"
+      className="mx-4 mb-3 flex items-start gap-3 rounded-lg animate-enter border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
       data-testid="unclaimed-project-notice"
     >
       <Icon name="fi-rr-info" className="mt-0.5 shrink-0" />

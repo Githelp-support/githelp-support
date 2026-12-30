@@ -1,12 +1,20 @@
 "use client"
 
-import { formatDate } from "@/lib/format"
 import { useState } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { EmptyState } from "@/components/ui/empty-state"
+import { ErrorState } from "@/components/ui/error-state"
+import { FormField } from "@/components/ui/form-field"
+import { Icon } from "@/components/ui/icon"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { ListHeader, ListRow } from "@/components/ui/list"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { ListSkeleton, Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
+import { formatDate } from "@/lib/format"
 import { GithelpFunctionError } from "@/hooks/useUnlisted"
 import {
   type OutreachItem,
@@ -16,74 +24,111 @@ import {
   useOutreachQueue,
   useRejectOutreach,
 } from "@/hooks/useStaff"
+import { StatusFilter } from "@/components/staff/status-filter"
 import { demandPagePath, formatUsd } from "@/components/unlisted/repo"
 
-const STATUS_FILTERS = ["pending_review", "posted", "opted_out", "failed", "rejected"] as const
+const STATUSES = {
+  pending_review: "Pending review",
+  posted: "Posted",
+  opted_out: "Opted out",
+  failed: "Failed",
+  rejected: "Rejected",
+}
+const COLUMNS = "grid grid-cols-[minmax(0,3fr)_5rem_6rem_6rem_6rem_6rem] items-center gap-6"
+const ROW = `${COLUMNS} max-md:min-w-[48rem]`
 
 /** Repositories whose demand passed the threshold: review the invitation, then post it (or not). */
 export function OutreachQueue() {
   const [status, setStatus] = useState<string>("pending_review")
-  const { data: items = [], isLoading, error } = useOutreachQueue(status)
+  const { data: items = [], isLoading, error, refetch } = useOutreachQueue(status)
   const [openId, setOpenId] = useState<string | null>(null)
 
   return (
-    <div>
-      <div className="flex flex-wrap gap-2 mb-4">
-        {STATUS_FILTERS.map((s) => (
-          <Button key={s} size="sm" variant={s === status ? "lavender" : "outline"} className="cursor-pointer" onClick={() => setStatus(s)}>
-            {s.replace(/_/g, " ")}
-          </Button>
-        ))}
-      </div>
-      {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
-      {error && <p className="text-sm text-destructive">{error instanceof Error ? error.message : "Could not load the queue"}</p>}
-      {!isLoading && !error && items.length === 0 && <p className="text-sm text-muted-foreground">Nothing here.</p>}
-      <div className="space-y-3">
-        {items.map((item) => (
-          <OutreachRow key={item.id} item={item} open={openId === item.id} onToggle={() => setOpenId(openId === item.id ? null : item.id)} />
-        ))}
-      </div>
+    <div className="space-y-4">
+      <StatusFilter value={status} onChange={setStatus} options={STATUSES} />
+      <Card className="gap-0 overflow-x-auto py-0">
+        {isLoading ? (
+          <ListSkeleton />
+        ) : error ? (
+          <ErrorState description={error instanceof Error ? error.message : "Could not load the queue"} onRetry={() => void refetch()} />
+        ) : items.length === 0 ? (
+          <EmptyState title="No invitations" description="There are none with this status." />
+        ) : (
+          <>
+            <ListHeader className="max-md:min-w-[48rem]">
+              <div className={COLUMNS}>
+                <span>Repository</span>
+                <span className="text-right">Requests</span>
+                <span className="text-right">Pledged</span>
+                <span>Queued</span>
+                <span>Last posted</span>
+                <span />
+              </div>
+            </ListHeader>
+            <div className="divide-y divide-border-subtle">
+              {items.map((item) => (
+                <OutreachRow
+                  key={item.id}
+                  item={item}
+                  open={openId === item.id}
+                  onToggle={() => setOpenId(openId === item.id ? null : item.id)}
+                />
+              ))}
+            </div>
+          </>
+        )}
+      </Card>
     </div>
   )
 }
 
 function OutreachRow({ item, open, onToggle }: { item: OutreachItem; open: boolean; onToggle: () => void }) {
   return (
-    <div className="border border-border rounded-lg p-4 bg-card">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <a href={demandPagePath(item.repo)} target="_blank" rel="noreferrer" className="font-medium text-foreground hover:underline">
+    <div>
+      <ListRow className={ROW}>
+        <div className="min-w-0">
+          <a
+            href={demandPagePath(item.repo)}
+            target="_blank"
+            rel="noreferrer"
+            className="block truncate font-mono text-foreground hover:underline"
+          >
             {item.repo}
           </a>
-          <p className="text-xs text-muted-foreground">
-            {item.request_count} request{item.request_count === 1 ? "" : "s"}
-            {item.pledged_smallest_unit > 0 ? ` · ${formatUsd(item.pledged_smallest_unit)} pledged` : ""}
-            {" · "}queued {formatDate(item.created_at)}
-            {item.last_posted_at ? ` · last posted ${formatDate(item.last_posted_at)}` : ""}
-          </p>
-          {item.posted_url && (
-            <a href={item.posted_url} target="_blank" rel="noreferrer" className="text-xs underline">View post on GitHub</a>
-          )}
           {item.error && <p className="text-xs text-destructive">{item.error}</p>}
         </div>
-        {item.status === "pending_review" && (
-          <Button size="sm" variant="outline" className="cursor-pointer" onClick={onToggle}>
+        <span className="text-right tabular-nums">{item.request_count}</span>
+        <span className="text-right tabular-nums">
+          {item.pledged_smallest_unit > 0 ? formatUsd(item.pledged_smallest_unit) : "–"}
+        </span>
+        <span className="tabular-nums">{formatDate(item.created_at)}</span>
+        <span className="tabular-nums">{item.last_posted_at ? formatDate(item.last_posted_at) : "–"}</span>
+        {item.status === "pending_review" ? (
+          <Button size="sm" variant="outline" className="justify-self-end" aria-expanded={open} aria-label={`${open ? "Close" : "Review"} ${item.repo}`} onClick={onToggle}>
             {open ? "Close" : "Review"}
           </Button>
+        ) : item.posted_url ? (
+          <a href={item.posted_url} target="_blank" rel="noreferrer" className="justify-self-end underline">View post</a>
+        ) : (
+          <span />
         )}
-      </div>
-      {open && item.status === "pending_review" && <OutreachReview id={item.id} onDone={onToggle} />}
+      </ListRow>
+      {open && item.status === "pending_review" && (
+        <div className="border-t border-border-subtle px-6 py-5">
+          <OutreachReview id={item.id} onDone={onToggle} />
+        </div>
+      )}
     </div>
   )
 }
 
 function OutreachReview({ id, onDone }: { id: string; onDone: () => void }) {
   const { data: preview, isLoading, error } = useOutreachPreview(id)
-  if (isLoading) return <p className="text-sm text-muted-foreground mt-3">Loading preview…</p>
+  if (isLoading) return <Skeleton className="h-40 w-full" />
   if (error || !preview) {
     // e.g. the repository was deleted or renamed: it can still be rejected.
     return (
-      <div className="mt-3 space-y-2">
+      <div className="space-y-3">
         <p className="text-sm text-destructive">
           Could not load the preview{error instanceof Error ? `: ${error.message}` : "."}
         </p>
@@ -116,9 +161,9 @@ function RejectControl({ id, onDone }: { id: string; onDone: () => void }) {
     }
   }
   return (
-    <div className="flex items-end gap-2">
-      <Input placeholder="Reason for rejecting" value={reason} onChange={(e) => setReason(e.target.value)} className="w-56" />
-      <Button variant="outline" className="cursor-pointer" disabled={reject.isPending} onClick={() => void doReject()}>
+    <div className="flex items-center gap-2">
+      <Input placeholder="Reason for rejecting" aria-label="Reason for rejecting" value={reason} onChange={(e) => setReason(e.target.value)} className="w-56" />
+      <Button variant="outline" loading={reject.isPending} onClick={() => void doReject()}>
         Reject
       </Button>
     </div>
@@ -157,37 +202,39 @@ function OutreachEditor({ id, preview, onDone }: { id: string; preview: Outreach
   }
 
   return (
-    <div className="mt-4 space-y-3 border-t border-border pt-4">
+    <div className="space-y-5">
       {preview.opted_out && (
-        <p className="text-sm text-foreground bg-status-warning-bg border border-status-warning-text/40 rounded p-2">
-          This repository opted out of GitHelp outreach. It can&apos;t be posted.
-        </p>
+        <div className="flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40 p-4 text-sm text-foreground">
+          <Icon name="fi-rr-triangle-warning" className="mt-0.5 shrink-0" />
+          <p>This repository opted out of GitHelp outreach. It can&apos;t be posted.</p>
+        </div>
       )}
-      <div className="flex gap-2">
-        {(["discussion", "issue"] as const).map((c) => (
-          <Button
-            key={c}
-            size="sm"
-            variant={channel === c ? "lavender" : "outline"}
-            className="cursor-pointer"
-            disabled={!preview.channel_available[c]}
-            onClick={() => setChannel(c)}
-          >
-            {c === "discussion" ? "GitHub Discussion" : "GitHub issue"}
-          </Button>
-        ))}
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor={`outreach-title-${id}`}>Title</Label>
+      <FormField label="Post as">
+        <RadioGroup
+          value={channel}
+          onValueChange={(v) => setChannel(v as "discussion" | "issue")}
+          aria-label="Post as"
+          className="flex flex-wrap gap-5"
+        >
+          {(["discussion", "issue"] as const).map((c) => (
+            <div key={c} className="flex items-center gap-2">
+              <RadioGroupItem id={`outreach-${c}-${id}`} value={c} disabled={!preview.channel_available[c]} />
+              <Label htmlFor={`outreach-${c}-${id}`} className="font-normal">
+                {c === "discussion" ? "GitHub Discussion" : "GitHub issue"}
+              </Label>
+            </div>
+          ))}
+        </RadioGroup>
+      </FormField>
+      <FormField label="Title" id={`outreach-title-${id}`}>
         <Input id={`outreach-title-${id}`} value={title} onChange={(e) => setTitle(e.target.value)} />
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor={`outreach-body-${id}`}>Message</Label>
+      </FormField>
+      <FormField label="Message" id={`outreach-body-${id}`}>
         <Textarea id={`outreach-body-${id}`} value={body} rows={10} onChange={(e) => setBody(e.target.value)} />
-      </div>
-      <div className="flex flex-wrap items-end gap-3">
-        <Button variant="lavender" className="cursor-pointer" disabled={!canPost || approve.isPending} onClick={() => void post()}>
-          {approve.isPending ? "Posting…" : "Approve and post"}
+      </FormField>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button variant="lavender" loading={approve.isPending} disabled={!canPost} onClick={() => void post()}>
+          Approve and post
         </Button>
         <RejectControl id={id} onDone={onDone} />
       </div>

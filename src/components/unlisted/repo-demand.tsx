@@ -6,8 +6,12 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { toast } from "sonner"
 import { Logo } from "@/components/brand/logo"
 import { Button } from "@/components/ui/button"
+import { Card as BaseCard } from "@/components/ui/card"
+import { ErrorState } from "@/components/ui/error-state"
+import { FormField } from "@/components/ui/form-field"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { SignInModal } from "@/components/modals/sign-in-modal"
@@ -29,11 +33,11 @@ import {
 } from "@/components/unlisted/github-verification"
 import { useEnterProject } from "@/hooks/useEnterProject"
 
-type Panel = "help" | "claim" | "helper" | null
-
-function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <div className={`bg-card rounded-lg p-6 mb-6 ${className}`}>{children}</div>
+function Card({ children }: { children: React.ReactNode }) {
+  return <BaseCard className="mb-6 block p-6">{children}</BaseCard>
 }
+
+type Panel = "help" | "claim" | "helper" | null
 
 /** "$10 to start, then $1.50/min (first hour) and $1.00/min after" from the unclaimed-project defaults. */
 export function describePricing(pricing: RepoSupportOverview["pricing"]): string | null {
@@ -54,7 +58,7 @@ export function RepoDemand({ owner, repo }: { owner: string; repo: string }) {
   const searchParams = useSearchParams()
   const { user } = useUser()
   const signedIn = !!user?.id
-  const { data: overview, isLoading, error } = useRepoOverview(fullName)
+  const { data: overview, isLoading, error, refetch } = useRepoOverview(fullName)
   // Back from GitHub verification (?claim=1) or from signing in (?panel=…):
   // reopen the panel the user was on.
   const [panel, setPanel] = useState<Panel>(() => {
@@ -82,13 +86,13 @@ export function RepoDemand({ owner, repo }: { owner: string; repo: string }) {
   }
 
   if (isLoading || overview?.status === "listed") {
-    return <Shell><p className="text-sm text-muted-foreground">Loading…</p></Shell>
+    return <Shell><Skeleton className="h-64 w-full" /></Shell>
   }
   if (error || !overview) {
     return (
       <Shell>
         <Card>
-          <p className="text-sm text-muted-foreground">We couldn&apos;t load this repository right now. Please try again later.</p>
+          <ErrorState description="We couldn't load this repository right now." onRetry={() => void refetch()} />
         </Card>
       </Shell>
     )
@@ -102,13 +106,13 @@ export function RepoDemand({ owner, repo }: { owner: string; repo: string }) {
   return (
     <Shell>
       <Card>
-        <p className="text-xs uppercase tracking-wide text-muted-foreground mb-1">Support for</p>
-        <h1 className="text-2xl font-bold text-foreground break-words">
+        <p className="mb-1 text-ui text-muted-foreground">Support for</p>
+        <h1 className="text-title font-medium break-words text-foreground">
           <a href={`https://github.com/${fullName}`} target="_blank" rel="noreferrer" className="hover:underline">
             {fullName}
           </a>
         </h1>
-        <p className="mt-3 text-base text-foreground" data-testid="demand-summary">
+        <p className="mt-3 text-sm font-medium text-foreground" data-testid="demand-summary">
           {requests > 0
             ? `${requests} developer${requests === 1 ? "" : "s"} want${requests === 1 ? "s" : ""} support for this project`
             : "Be the first to ask for support for this project"}
@@ -123,9 +127,9 @@ export function RepoDemand({ owner, repo }: { owner: string; repo: string }) {
         </p>
         <OutreachStatus overview={overview} />
         <div className="mt-5 flex flex-wrap gap-3">
-          <Button variant="lavender" className="cursor-pointer" onClick={() => needSignIn("help")}>Get help now</Button>
-          <Button variant="outline" className="cursor-pointer" onClick={() => needSignIn("claim")}>I maintain this repo — claim it</Button>
-          <Button variant="ghost" className="cursor-pointer" onClick={() => needSignIn("helper")}>I know this project — become a helper</Button>
+          <Button variant="lavender" onClick={() => needSignIn("help")}>Get help now</Button>
+          <Button variant="outline" onClick={() => needSignIn("claim")}>I maintain this repo</Button>
+          <Button variant="ghost" onClick={() => needSignIn("helper")}>Become a helper</Button>
         </div>
       </Card>
 
@@ -159,7 +163,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       <div className="max-w-3xl mx-auto py-10 px-4 sm:px-6">
         <div className="flex items-center gap-3 mb-8">
           <Link href="/" aria-label="GitHelp home">
-            <Logo className="w-[40px] h-[40px]" />
+            <Logo className="size-10" />
           </Link>
           <span className="text-sm text-muted-foreground">GitHelp — on-demand help from the people who know the code</span>
         </div>
@@ -258,14 +262,19 @@ function HelpRequestForm({ repo, pricing }: { repo: string; pricing: string | nu
 
   return (
     <Card>
-      <form onSubmit={submit} className="space-y-4" aria-label="Get help">
+      <form onSubmit={submit} className="space-y-5" aria-label="Get help">
         <h2 className="text-base font-subtitle text-foreground">Get help with {repo}</h2>
-        <div className="space-y-1">
-          <Label htmlFor="help-title">What&apos;s the problem?</Label>
+        <FormField
+          label="What's the problem?"
+          id="help-title"
+        >
           <Input id="help-title" value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Build fails after upgrading to 3.2" />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="help-description">Details</Label>
+        </FormField>
+        <FormField
+          label="Details"
+          id="help-description"
+          hint="Fill in both to open a ticket now. Leave the problem title empty to only register your interest (the details become a note for the maintainers)."
+        >
           <Textarea
             id="help-description"
             value={description}
@@ -273,24 +282,23 @@ function HelpRequestForm({ repo, pricing }: { repo: string; pricing: string | nu
             rows={5}
             placeholder="The exact error, what you expected, versions, and what you already tried."
           />
-          <p className="text-xs text-muted-foreground">
-            Fill in both to open a ticket now. Leave the problem title empty to only register your interest (the details become a note for the maintainers).
-          </p>
-        </div>
+        </FormField>
         <div className="flex items-start gap-3">
           <Switch id="allow-independent" checked={allowIndependent} onCheckedChange={setAllowIndependent} />
           <Label htmlFor="allow-independent" className="font-normal leading-snug">
             Let vetted independent experts help while the maintainers aren&apos;t here (recommended)
           </Label>
         </div>
-        <div className="space-y-1">
-          <Label htmlFor="help-budget">Max budget in USD (optional)</Label>
-          <Input id="help-budget" inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="e.g. 50" className="max-w-[160px]" />
-          <p className="text-xs text-muted-foreground">Shown to the maintainers as demand for paid support.</p>
-        </div>
+        <FormField
+          label="Max budget in USD (optional)"
+          id="help-budget"
+          hint="Shown to the maintainers as demand for paid support."
+        >
+          <Input id="help-budget" inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="e.g. 50" className="max-w-40" />
+        </FormField>
         {pricing && <p className="text-xs text-muted-foreground">Pricing: {pricing}</p>}
-        <Button type="submit" variant="lavender" className="cursor-pointer" disabled={request.isPending}>
-          {request.isPending ? "Sending…" : title.trim() && description.trim() ? "Open ticket" : "Register interest"}
+        <Button type="submit" variant="lavender" loading={request.isPending}>
+          {title.trim() && description.trim() ? "Open ticket" : "Register interest"}
         </Button>
       </form>
     </Card>
@@ -370,11 +378,11 @@ function ClaimPanel({ repo }: { repo: string }) {
       </p>
       {error && <p className="text-sm text-destructive mt-3" role="alert">{error}</p>}
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <Button className="cursor-pointer" variant="lavender" onClick={() => void run()} disabled={claim.isPending}>
-          {claim.isPending ? "Verifying…" : "Verify with GitHub and claim"}
+        <Button variant="lavender" onClick={() => void run()} loading={claim.isPending}>
+          Verify with GitHub and claim
         </Button>
         {error && (
-          <Button className="cursor-pointer" variant="ghost" onClick={() => void verify(true)} disabled={claim.isPending}>
+          <Button variant="ghost" onClick={() => void verify(true)} disabled={claim.isPending}>
             Use a different GitHub account
           </Button>
         )}
@@ -436,15 +444,17 @@ function HelperApplyForm({ repo }: { repo: string }) {
 
   return (
     <Card>
-      <form onSubmit={submit} className="space-y-4" aria-label="Apply as helper">
+      <form onSubmit={submit} className="space-y-5" aria-label="Apply as helper">
         <h2 className="text-base font-subtitle text-foreground">Become an independent helper for {repo}</h2>
         <p className="text-sm text-muted-foreground">
           Independent helpers answer tickets for this project until its maintainers join, at GitHelp&apos;s standard
           rates. You&apos;re shown as an independent helper, not a maintainer. GitHelp staff review your GitHub
           contributions to the project before approving.
         </p>
-        <div className="space-y-1">
-          <Label htmlFor="helper-motivation">Your experience with this project</Label>
+        <FormField
+          label="Your experience with this project"
+          id="helper-motivation"
+        >
           <Textarea
             id="helper-motivation"
             value={motivation}
@@ -452,18 +462,18 @@ function HelperApplyForm({ repo }: { repo: string }) {
             rows={4}
             placeholder="e.g. merged PRs, issues you've answered, how you use it at work."
           />
-        </div>
+        </FormField>
         {hasLinkedGithub === false && (
-          <div className="space-y-1">
-            <Label htmlFor="helper-github">Your GitHub username (optional)</Label>
-            <Input id="helper-github" value={githubLogin} onChange={(e) => setGithubLogin(e.target.value)} placeholder="octocat" className="max-w-[240px]" />
-            <p className="text-xs text-muted-foreground">
-              Lets staff see your contributions. Linking GitHub to your account (profile settings) counts as verified.
-            </p>
-          </div>
+          <FormField
+            label="Your GitHub username (optional)"
+            id="helper-github"
+            hint="Lets staff see your contributions. Linking GitHub to your account (profile settings) counts as verified."
+          >
+            <Input id="helper-github" value={githubLogin} onChange={(e) => setGithubLogin(e.target.value)} placeholder="octocat" className="max-w-60" />
+          </FormField>
         )}
-        <Button type="submit" variant="lavender" className="cursor-pointer" disabled={apply.isPending}>
-          {apply.isPending ? "Sending…" : "Apply"}
+        <Button type="submit" variant="lavender" loading={apply.isPending}>
+          Apply
         </Button>
       </form>
     </Card>

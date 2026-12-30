@@ -715,7 +715,7 @@ export default function TicketsPage() {
                       <div className="col-span-2">
                         <TicketStatusBadge status={ticket.status} label={getStatusLabel(ticket.status)} />
                         {ticket.agentAnswer && (
-                          <Badge variant="outline" className="ml-1">AI agent</Badge>
+                          <Badge variant="type" className="ml-1">AI agent</Badge>
                         )}
                       </div>
                       <div className="col-span-2 flex items-start justify-between gap-2">
@@ -827,7 +827,7 @@ export default function TicketsPage() {
                   <div className="flex items-start gap-2">
                     <TicketStatusBadge status={ticket.status} label={getStatusLabel(ticket.status)} />
                     {ticket.agentAnswer && (
-                      <Badge variant="outline">AI agent</Badge>
+                      <Badge variant="type">AI agent</Badge>
                     )}
                     {ticket.helper && (
                       <div className={`w-5 h-5 ${SQUIRCLE_RADIUS[20]} flex items-center justify-center bg-brand-primary text-brand-foreground text-xs font-medium shrink-0`}>

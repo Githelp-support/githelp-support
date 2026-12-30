@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { ticketTokensLabel, type TicketAgentUsage } from "@/lib/agent-pricing"
+import { formatDateTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { formatUsd, useTicketCompletion } from "@/hooks/useApiAccess"
 
@@ -45,10 +46,10 @@ function Strip({
     <div
       role="status"
       className={cn(
-        "mx-4 mb-3 flex items-start gap-3 rounded-[10px] border px-4 py-3",
+        "mx-4 mb-3 flex items-start gap-3 rounded-lg animate-enter border px-4 py-3",
         tone === "brand" && "border-brand-primary/30 bg-brand-primary/5",
-        tone === "amber" && "border-status-warning-text/40 bg-status-warning-bg",
-        tone === "muted" && "border-border bg-muted/40",
+        tone === "amber" && "border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40",
+        tone === "muted" && "border-border bg-card",
         className,
       )}
     >
@@ -79,7 +80,7 @@ export function completionAutoAcceptDate(proposedAt: string | null | undefined):
   // Same clock as the server (completion-auto-accept-tick): exactly 72 h later,
   // not "3 calendar days" (which drifts an hour across DST changes).
   const at = new Date(proposed + COMPLETION_AUTO_ACCEPT_DAYS * 24 * 3600_000)
-  return at.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+  return formatDateTime(at)
 }
 
 export function CompletionBanner({
@@ -194,21 +195,18 @@ export function CompletionBanner({
       />
       <div className="flex gap-2">
         <Button
-          size="sm"
-          disabled={completion.isPending || (opts.required && !text.trim())}
+          loading={completion.isPending}
+          disabled={opts.required && !text.trim()}
           onClick={() => opts.onSubmit(text.trim())}
-          className="cursor-pointer"
         >
-          {completion.isPending ? "Saving…" : opts.submitLabel}
+          {opts.submitLabel}
         </Button>
         <Button
           variant="ghost"
-          size="sm"
           onClick={() => {
             setMode(null)
             setText("")
           }}
-          className="cursor-pointer"
         >
           Cancel
         </Button>
@@ -232,7 +230,7 @@ export function CompletionBanner({
         <Button
           variant="link"
           size="sm"
-          className="px-0 h-auto cursor-pointer"
+          className="px-0 h-auto"
           onClick={() => setMode("escalate")}
           disabled={completion.isPending}
         >
@@ -250,7 +248,7 @@ export function CompletionBanner({
     return (
       <Strip
         tone="amber"
-        icon={<Icon name="fi-rr-check-circle" className="text-status-warning-text" />}
+        icon={<Icon name="fi-rr-check-circle" className="text-amber-700 dark:text-amber-400" />}
         className={className}
       >
         <p className="font-medium">{who} says this ticket is resolved.</p>
@@ -268,7 +266,6 @@ export function CompletionBanner({
         ) : (
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Button
-              size="sm"
               disabled={completion.isPending || (role === "customer" && (holdMissing || timePending))}
               title={
                 role !== "customer"
@@ -280,7 +277,6 @@ export function CompletionBanner({
                       : undefined
               }
               onClick={() => run({ action: "respond", ticket_id: ticket.id, accept: true, ...shownCharge }, "Ticket completed")}
-              className="cursor-pointer"
             >
               {role === "customer" && paidAgentAnswer
                 ? `Accept answer & pay ${price}`
@@ -288,34 +284,32 @@ export function CompletionBanner({
             </Button>
             <Button
               variant="outline"
-              size="sm"
               disabled={completion.isPending}
               onClick={() => setMode("decline")}
-              className="cursor-pointer"
             >
               Not resolved yet
             </Button>
           </div>
         )}
         {role === "customer" && usage && mode !== "decline" && (
-          <p className="mt-1 text-xs text-muted-foreground" data-testid="usage-notice">
+          <p className="mt-2 text-xs text-muted-foreground" data-testid="usage-notice">
             {ticketTokensLabel(usage)} used, reported by the agent. The amount is fixed while you decide.
           </p>
         )}
         {role === "customer" && autoAcceptOn && mode !== "decline" && (
-          <p className="mt-1 text-xs text-muted-foreground" data-testid="auto-accept-notice">
+          <p className="mt-2 text-xs text-muted-foreground" data-testid="auto-accept-notice">
             If you don&apos;t respond, this is accepted automatically on {autoAcceptOn}.
           </p>
         )}
         {role === "customer" && timePending && mode !== "decline" && (
-          <p className="mt-1 text-xs text-muted-foreground" data-testid="time-pending-notice">
+          <p className="mt-2 text-xs text-muted-foreground" data-testid="time-pending-notice">
             {summarySent
               ? "Confirm the logged time in the chat first; then you can accept."
               : "Your helper still has to send you the logged time to confirm; then you can accept."}
           </p>
         )}
         {role === "customer" && holdMissing && mode !== "decline" && (
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="mt-2 text-xs text-muted-foreground">
             Add a payment method first — use the payment prompt in the chat. You are only charged when you accept.
           </p>
         )}
@@ -351,7 +345,7 @@ export function CompletionBanner({
             <Button
               variant="link"
               size="sm"
-              className="px-0 h-auto cursor-pointer"
+              className="px-0 h-auto"
               disabled={completion.isPending}
               onClick={() => run({ action: "withdraw", ticket_id: ticket.id }, "Proposal withdrawn")}
             >
@@ -393,21 +387,17 @@ export function CompletionBanner({
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
-              size="sm"
               onClick={() => setMode("propose")}
               disabled={completion.isPending}
-              className="cursor-pointer"
             >
               Mark as resolved
             </Button>
             <Button
               variant="ghost"
-              size="sm"
               onClick={() => setMode("escalate")}
               disabled={completion.isPending}
-              className="cursor-pointer"
             >
-              <Icon name="fi-rr-user" size={3.5} className="mr-1" />
+              <Icon name="fi-rr-user" size={3.5} />
               Ask for a human instead
             </Button>
           </div>
@@ -447,11 +437,10 @@ export function CompletionBanner({
     <div className={cn("mx-4 mb-2 flex justify-end", className)}>
       <Button
         variant="ghost"
-        size="sm"
         onClick={() => setMode("propose")}
-        className="cursor-pointer text-muted-foreground"
+        className="text-muted-foreground"
       >
-        <Icon name="fi-rr-check-circle" size={3.5} className="mr-1" />
+        <Icon name="fi-rr-check-circle" size={3.5} />
         Ask customer to confirm it&apos;s resolved
       </Button>
     </div>

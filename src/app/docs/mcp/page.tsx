@@ -101,8 +101,8 @@ const ERROR_CODES: Array<[string, string]> = [
 
 function Section({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) {
   return (
-    <section id={id} className="bg-card rounded-lg p-6 mb-6 scroll-mt-6">
-      <h2 className="text-lg font-subtitle text-foreground mb-3">{title}</h2>
+    <section id={id} className="mb-6 scroll-mt-6 rounded-lg border border-border-subtle bg-card p-6">
+      <h2 className="text-base font-subtitle text-foreground mb-3">{title}</h2>
       <div className="text-sm text-muted-foreground space-y-3">{children}</div>
     </section>
   )
@@ -110,7 +110,7 @@ function Section({ id, title, children }: { id?: string; title: string; children
 
 function Code({ children }: { children: string }) {
   return (
-    <pre className="text-xs font-mono bg-muted/40 border border-border rounded p-3 overflow-x-auto whitespace-pre text-foreground">
+    <pre className="text-xs font-mono bg-bg-subtle rounded-md p-3 overflow-x-auto whitespace-pre text-foreground">
       {children}
     </pre>
   )
@@ -118,7 +118,7 @@ function Code({ children }: { children: string }) {
 
 function ToolTable({ rows }: { rows: Array<[string, string]> }) {
   return (
-    <div className="divide-y divide-border-subtle border border-border rounded">
+    <div className="divide-y divide-border-subtle rounded-lg border border-border-subtle">
       {rows.map(([tool, what]) => (
         <div key={tool} className="grid grid-cols-1 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-1 sm:gap-4 p-3">
           <code className="text-xs font-mono text-foreground break-words">{tool}</code>
@@ -136,10 +136,10 @@ export default function McpDocsPage() {
       <div className="max-w-3xl mx-auto py-10 px-4 sm:px-6">
         <div className="flex items-center gap-3 mb-8">
           <Link href="/" aria-label="GitHelp home">
-            <Logo className="w-[40px] h-[40px]" />
+            <Logo className="size-10" />
           </Link>
           <div>
-            <h1 className="text-2xl font-bold text-foreground">Use GitHelp from your AI</h1>
+            <h1 className="text-title font-medium text-foreground">Use GitHelp from your AI</h1>
             <p className="text-sm text-muted-foreground">
               Human-in-the-loop support for any AI assistant or agent, over MCP.
             </p>

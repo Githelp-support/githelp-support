@@ -1,23 +1,35 @@
 "use client"
 
-import { formatDate } from "@/lib/format"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { EmptyState } from "@/components/ui/empty-state"
+import { ErrorState } from "@/components/ui/error-state"
+import { ListHeader, ListRow } from "@/components/ui/list"
+import { ListSkeleton } from "@/components/ui/skeleton"
 import { useEnterProject } from "@/hooks/useEnterProject"
 import { refreshMembership, useMyHelperApplications } from "@/hooks/useUnlisted"
+import { formatDate } from "@/lib/format"
 import { demandPagePath } from "@/components/unlisted/repo"
 
-const STATUS_LABEL: Record<string, string> = {
-  pending: "Waiting for GitHelp review",
-  approved: "Approved — you can answer this project's tickets",
-  rejected: "Not approved",
-  withdrawn: "Closed — the maintainers joined GitHelp and now manage their own helpers",
+const STATUS: Record<string, { label: string; variant: "info" | "success" | "subdued"; note?: string }> = {
+  pending: { label: "Waiting for review", variant: "info" },
+  approved: { label: "Approved", variant: "success", note: "You can answer this project's tickets." },
+  rejected: { label: "Not approved", variant: "subdued" },
+  withdrawn: {
+    label: "Closed",
+    variant: "subdued",
+    note: "The maintainers joined GitHelp and now manage their own helpers.",
+  },
 }
+const COLUMNS = "grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_6rem_7rem] items-center gap-6"
 
 /** The signed-in user's applications to help on projects not yet run by their maintainers. */
 export function MyApplications() {
-  const { data: applications = [], isLoading, error } = useMyHelperApplications()
+  const { data: applications = [], isLoading, error, refetch } = useMyHelperApplications()
   const router = useRouter()
   const queryClient = useQueryClient()
   const enterProject = useEnterProject()
@@ -29,33 +41,56 @@ export function MyApplications() {
     await enterProject(projectId, "helper")
     router.push("/tickets")
   }
-  if (isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>
-  if (error) return <p className="text-sm text-destructive">{error instanceof Error ? error.message : "Could not load your applications"}</p>
-  if (applications.length === 0) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        You haven&apos;t applied to help on any project yet. Find a repository&apos;s page at{" "}
-        <code className="font-mono">/r/owner/repo</code> and choose &quot;I know this project — become a helper&quot;.
-      </p>
-    )
-  }
+
   return (
-    <div className="space-y-3">
-      {applications.map((a) => (
-        <div key={a.id} className="border border-border rounded-lg p-4 bg-card">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Link href={demandPagePath(a.repo)} className="font-medium text-foreground hover:underline">{a.repo}</Link>
-            <span className="text-xs text-muted-foreground">applied {formatDate(a.created_at)}</span>
+    <Card className="gap-0 overflow-x-auto py-0">
+      {isLoading ? (
+        <ListSkeleton />
+      ) : error ? (
+        <ErrorState description={error instanceof Error ? error.message : "Could not load your applications"} onRetry={() => void refetch()} />
+      ) : applications.length === 0 ? (
+        <EmptyState
+          title="No applications yet"
+          description={
+            <>
+              Open a repository&apos;s page at <code className="font-mono">/r/owner/repo</code> and choose &quot;Become a
+              helper&quot;.
+            </>
+          }
+        />
+      ) : (
+        <>
+          <ListHeader>
+            <div className={COLUMNS}>
+              <span>Project</span>
+              <span>Status</span>
+              <span>Applied</span>
+              <span />
+            </div>
+          </ListHeader>
+          <div className="divide-y divide-border-subtle">
+            {applications.map((a) => {
+              const status = STATUS[a.status]
+              const note = a.status === "rejected" && a.reason ? `Reason: ${a.reason}` : status?.note
+              return (
+                <ListRow key={a.id} className={COLUMNS}>
+                  <Link href={demandPagePath(a.repo)} className="truncate font-mono hover:underline">{a.repo}</Link>
+                  <div className="space-y-1">
+                    <Badge variant={status?.variant ?? "neutral"}>{status?.label ?? a.status}</Badge>
+                    {note && <p className="text-xs text-muted-foreground">{note}</p>}
+                  </div>
+                  <span className="tabular-nums">{formatDate(a.created_at)}</span>
+                  {a.status === "approved" ? (
+                    <Button size="sm" variant="outline" className="justify-self-end" onClick={() => void openTickets(a.project_id)}>Open tickets</Button>
+                  ) : (
+                    <span />
+                  )}
+                </ListRow>
+              )
+            })}
           </div>
-          <p className="text-sm text-foreground mt-1">{STATUS_LABEL[a.status] ?? a.status}</p>
-          {a.status === "rejected" && a.reason && <p className="text-xs text-muted-foreground mt-1">Reason: {a.reason}</p>}
-          {a.status === "approved" && (
-            <button type="button" onClick={() => void openTickets(a.project_id)} className="text-xs underline mt-1 inline-block cursor-pointer">
-              Open tickets
-            </button>
-          )}
-        </div>
-      ))}
-    </div>
+        </>
+      )}
+    </Card>
   )
 }

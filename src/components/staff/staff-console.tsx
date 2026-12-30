@@ -1,7 +1,10 @@
 "use client"
 
 import { useState } from "react"
-import { Button } from "@/components/ui/button"
+import { EmptyState } from "@/components/ui/empty-state"
+import { ErrorState } from "@/components/ui/error-state"
+import { ListSkeleton } from "@/components/ui/skeleton"
+import { TabSelector, type TabOption } from "@/components/ui/tab-selector"
 import { isNotStaffError, useStaffOverview } from "@/hooks/useStaff"
 import { OutreachQueue } from "@/components/staff/outreach-queue"
 import { HelperApplications } from "@/components/staff/helper-applications"
@@ -12,53 +15,40 @@ type Tab = "outreach" | "applications" | "unclaimed" | "settings"
 
 /** GitHelp staff console; everyone else sees "Staff only". */
 export function StaffConsole() {
-  const { data: overview, isLoading, error } = useStaffOverview()
+  const { data: overview, isLoading, error, refetch } = useStaffOverview()
   const [tab, setTab] = useState<Tab>("outreach")
 
-  if (isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>
-  if (error) {
+  if (isLoading) return <ListSkeleton />
+  if (error && !isNotStaffError(error)) {
     return (
-      <div className="bg-card rounded-lg p-6" data-testid="staff-denied">
-        <h2 className="text-base font-subtitle text-foreground">Staff only</h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          {isNotStaffError(error)
-            ? "This area is for GitHelp staff."
-            : error instanceof Error ? error.message : "Could not check your access."}
-        </p>
-      </div>
+      <ErrorState
+        description={error instanceof Error ? error.message : "Could not check your access."}
+        onRetry={() => void refetch()}
+      />
     )
   }
-  if (!overview) {
+  if (error || !overview) {
     return (
-      <div className="bg-card rounded-lg p-6" data-testid="staff-denied">
-        <h2 className="text-base font-subtitle text-foreground">Staff only</h2>
-        <p className="text-sm text-muted-foreground mt-1">This area is for GitHelp staff.</p>
-      </div>
+      <EmptyState
+        icon="fi-rr-lock"
+        title="Staff only"
+        description="This area is for GitHelp staff."
+        data-testid="staff-denied"
+      />
     )
   }
 
-  const tabs: Array<[Tab, string]> = [
-    ["outreach", `Outreach (${overview.pending_outreach})`],
-    ["applications", `Helper applications (${overview.pending_applications})`],
-    ["unclaimed", `Unclaimed projects (${overview.unclaimed_projects})`],
-    ["settings", "Settings"],
+  const tabs: TabOption<Tab>[] = [
+    { value: "outreach", label: `Outreach (${overview.pending_outreach})` },
+    { value: "applications", label: `Helper applications (${overview.pending_applications})` },
+    { value: "unclaimed", label: `Unclaimed projects (${overview.unclaimed_projects})` },
+    { value: "settings", label: "Settings" },
   ]
 
   return (
-    <div>
-      <div className="flex flex-wrap gap-2 mb-6" role="tablist">
-        {tabs.map(([key, label]) => (
-          <Button
-            key={key}
-            role="tab"
-            aria-selected={tab === key}
-            variant={tab === key ? "lavender" : "outline"}
-            className="cursor-pointer"
-            onClick={() => setTab(key)}
-          >
-            {label}
-          </Button>
-        ))}
+    <div className="space-y-6">
+      <div className="overflow-x-auto">
+        <TabSelector options={tabs} value={tab} onChange={setTab} className="whitespace-nowrap" />
       </div>
       {tab === "outreach" && <OutreachQueue />}
       {tab === "applications" && <HelperApplications />}

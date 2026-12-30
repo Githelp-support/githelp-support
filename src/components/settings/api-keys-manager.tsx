@@ -3,6 +3,7 @@
 import { formatDate, formatDateTime } from "@/lib/format"
 import { useEffect, useId, useState } from "react"
 import Link from "next/link"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ErrorState } from "@/components/ui/error-state"
 import { ListSkeleton } from "@/components/ui/skeleton"
 import { Icon } from "@/components/ui/icon"
@@ -127,7 +128,7 @@ function KeyActivity({ keyId, agentId }: { keyId: string; agentId?: string | nul
 function KeyRow({ apiKey, agentId, onRevoke, revoking }: {
   apiKey: ApiKey
   agentId?: string | null
-  onRevoke: (id: string) => void
+  onRevoke: (id: string) => Promise<void>
   revoking: boolean
 }) {
   const isAgent = Boolean(agentId)
@@ -135,6 +136,7 @@ function KeyRow({ apiKey, agentId, onRevoke, revoking }: {
   const updateKey = useUpdateApiKey(agentId)
   const [editing, setEditing] = useState(false)
   const [showActivity, setShowActivity] = useState(false)
+  const [confirming, setConfirming] = useState(false)
   const [budget, setBudget] = useState(centsToInput(apiKey.max_ticket_budget_smallest_unit))
   const [autoApprove, setAutoApprove] = useState(centsToInput(apiKey.auto_approve_limit_smallest_unit))
 
@@ -174,7 +176,6 @@ function KeyRow({ apiKey, agentId, onRevoke, revoking }: {
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm text-foreground truncate">
-            <Icon name="fi-rr-key" size={3.5} className="inline mr-1 text-muted-foreground" />
             <span className="font-medium">{apiKey.name}</span>
             <span className="text-muted-foreground font-mono"> · {apiKey.prefix}…</span>
           </p>
@@ -206,11 +207,20 @@ function KeyRow({ apiKey, agentId, onRevoke, revoking }: {
               <Icon name="fi-rr-pencil" size={3.5} className="text-muted-foreground" />
             </Button>
           )}
-          <Button variant="ghost" size="sm" onClick={() => onRevoke(apiKey.id)} disabled={revoking} aria-label="Revoke">
+          <Button variant="ghost" size="sm" onClick={() => setConfirming(true)} disabled={revoking} aria-label="Revoke">
             <Icon name="fi-rr-trash" size={3.5} className="text-muted-foreground" />
           </Button>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={`Revoke ${apiKey.name}?`}
+        description="Anything using this key stops working immediately."
+        confirmLabel="Revoke"
+        onConfirm={() => onRevoke(apiKey.id)}
+      />
 
       {editing && (
         <div className="mt-3 p-3 border border-border rounded-lg space-y-3">
@@ -293,7 +303,6 @@ export function ApiKeysManager({ agentId }: { agentId?: string | null }) {
   }
 
   const handleRevoke = async (keyId: string) => {
-    if (!window.confirm("Revoke this key? Anything using it stops working immediately.")) return
     try {
       await revokeKey.mutateAsync(keyId)
       toast.success("Key revoked")

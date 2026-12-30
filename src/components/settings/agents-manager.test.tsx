@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 
 const create = vi.fn()
 const update = vi.fn()
+const remove = vi.fn()
 let agents: unknown[] = []
 vi.mock("@/components/settings/api-keys-manager", () => ({ ApiKeysManager: () => null }))
 vi.mock("@/components/settings/agent-setup", () => ({
@@ -19,7 +20,7 @@ vi.mock("@/hooks/useApiAccess", () => {
     useProjectAgents: () => ({ data: agents, isLoading: false, error: null }),
     useCreateAgent: () => ({ mutateAsync: create, isPending: false }),
     useUpdateAgent: () => ({ mutateAsync: update, mutate: vi.fn(), isPending: false }),
-    useDeleteAgent: idle,
+    useDeleteAgent: () => ({ mutateAsync: remove, isPending: false }),
     useCreateApiWebhook: idle,
     useDeleteApiWebhook: idle,
     useTestApiWebhook: idle,
@@ -36,6 +37,7 @@ beforeEach(() => {
   agents = []
   create.mockReset().mockResolvedValue({ agent: { id: "a1" }, api_key: "ghk_new" })
   update.mockReset().mockResolvedValue({})
+  remove.mockReset().mockResolvedValue({})
   vi.mocked(toast.error).mockReset()
 })
 
@@ -104,5 +106,29 @@ describe("AgentsManager pricing", () => {
     type("Price per accepted answer", "7.50")
     fireEvent.click(screen.getByRole("button", { name: /^Save/ }))
     await waitFor(() => expect(update).toHaveBeenCalledWith({ agentId: "a1", price_per_answer_smallest_unit: 750 }))
+  })
+})
+
+describe("AgentsManager confirmations", () => {
+  beforeEach(() => {
+    agents = [{ id: "a1", name: "Bot", project_id: "p1", description: null, enabled: true, max_concurrent_tickets: 5, created_at: "", price_per_answer_smallest_unit: 0 }]
+    render(<AgentsManager projectId="p1" />)
+  })
+
+  it("deletes an agent only after confirming", async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Delete Bot" }))
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    expect(remove).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByRole("button", { name: "Delete Bot" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }))
+    await waitFor(() => expect(remove).toHaveBeenCalledWith("a1"))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  })
+
+  it("turns an agent off only after confirming", async () => {
+    fireEvent.click(screen.getByRole("switch"))
+    expect(update).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByRole("button", { name: "Turn off" }))
+    await waitFor(() => expect(update).toHaveBeenCalledWith({ agentId: "a1", enabled: false }))
   })
 })

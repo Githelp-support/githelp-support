@@ -36,7 +36,7 @@ export function notificationTypeColor(type: NotificationType) {
     case "AGENT_ANSWER_DECLINED":
     case "AGENT_ESCALATED":
     case "HELPER_APPLICATION_REJECTED":
-      return "text-amber-600"
+      return "text-chart-3"
     case "TICKET_AVAILABLE":
     case "PROJECT_LISTED":
     case "HELPER_APPLICATION_APPROVED":

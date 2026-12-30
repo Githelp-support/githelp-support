@@ -700,7 +700,7 @@ export function TicketChat(props: TicketChatProps) {
             >
               {apiBadge && <Badge variant="type">{apiBadge}</Badge>}
               {independentHelpers && msg.senderType === "helper" && !apiBadge && (
-                <Badge variant="outline">Independent helper</Badge>
+                <Badge variant="type">Independent helper</Badge>
               )}
             </ChatMessageMeta>
           )}
