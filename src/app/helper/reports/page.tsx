@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
+import { PaymentStatusBadge } from "@/components/ui/ticket-badges"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,7 +38,6 @@ import {
   transferDate,
   transferReportDate,
 } from "@/lib/helper-payout-reports"
-import { getStatusBadgeClass } from "@/lib/status-colors"
 import {
   TransactionsPanel,
   TransactionsToggle,
@@ -131,21 +131,7 @@ function TicketText({ text }: { text: string }) {
 
 /** Status badge for a single payout, as on the admin Support reports. */
 function PayoutStatusBadge({ status }: { status: PaymentTransfer["status"] }) {
-  return (
-    <Badge className={`${getStatusBadgeClass(status)} flex items-center gap-1 w-fit text-ui px-3 py-1`}>
-      {status === "pending" && (
-        <svg className="w-3 h-3" viewBox="0 0 12 12" fill="none">
-          <circle cx="6" cy="6" r="2" fill="currentColor" />
-        </svg>
-      )}
-      {status === "completed" && (
-        <svg className="w-3 h-3" viewBox="0 0 12 12" fill="none">
-          <path d="M10 3L4.5 8.5L2 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      )}
-      {STATUS_LABEL[status]}
-    </Badge>
-  )
+  return <PaymentStatusBadge status={status} label={STATUS_LABEL[status]} />
 }
 
 function compare(a: string | number, b: string | number, direction: SortDirection) {
@@ -814,9 +800,7 @@ export default function HelperReportsPage() {
                         {row.earnings.replace(/^USD\s+/, "")}
                       </div>
                       <div className={cn("min-w-0", MONTHLY_STATUS_CLASS)}>
-                        <Badge className={getStatusBadgeClass(row.status)}>
-                          {row.status}
-                        </Badge>
+                        <PaymentStatusBadge status={row.status} />
                       </div>
                       <div className="flex items-center justify-end">
                         <span title={ILLUSTRATIVE_BUTTON_TOOLTIP} className="inline-flex">
@@ -872,9 +856,7 @@ export default function HelperReportsPage() {
                         {formatPayoutAmount(row.earningsSmallestUnit, row.currency)}
                       </div>
                       <div className={cn("min-w-0", MONTHLY_STATUS_CLASS)}>
-                        <Badge className={getStatusBadgeClass(row.status)}>
-                          {row.status}
-                        </Badge>
+                        <PaymentStatusBadge status={row.status} />
                       </div>
                       <div className="flex items-center justify-end">
                         <DropdownMenu>

@@ -1,11 +1,13 @@
 import { describe, it, expect } from "vitest"
 import { render, screen } from "@testing-library/react"
 import { Badge } from "../badge"
-import { CategoryBadge, TicketPriority, TicketStatusBadge } from "../ticket-badges"
+import { CategoryBadge, PaymentStatusBadge, TicketPriority, TicketStatusBadge } from "../ticket-badges"
 import {
   BADGE_SHAPE_CLASS,
   getCategoryDotClass,
+  getPaymentStatusBadge,
   getPriorityStyle,
+  getStatusBadgeClass,
   getTicketStatusBadge,
 } from "@/lib/status-colors"
 
@@ -17,6 +19,8 @@ describe("Badge variants", () => {
     ["success", ["border-transparent", "bg-badge-success-bg", "text-badge-success-text"]],
     ["neutral", ["border-transparent", "bg-badge-neutral-bg", "text-badge-neutral-text"]],
     ["subdued", ["border-transparent", "bg-badge-neutral-bg", "text-badge-muted-text"]],
+    ["pending", ["border-transparent", "bg-status-warning-bg", "text-status-warning-text"]],
+    ["failed", ["border-transparent", "bg-status-high-bg", "text-status-high-text"]],
     ["urgent", ["border-transparent", "bg-badge-strong-bg", "text-badge-strong-text", "font-semibold"]],
   ] as const)("%s uses its badge tokens", (variant, tokens) => {
     render(<Badge variant={variant}>Label</Badge>)
@@ -62,6 +66,33 @@ describe("getTicketStatusBadge", () => {
     expect(getTicketStatusBadge("archived")).toEqual({ variant: "type" })
     expect(getTicketStatusBadge("").icon).toBeUndefined()
   })
+})
+
+// Mapped payment statuses → variant, icon and the variant's fill token.
+const PAYMENT_STATUSES = [
+  ["paid", "success", "fi-rr-check-circle", "bg-badge-success-bg"],
+  ["paid out", "success", "fi-rr-check-circle", "bg-badge-success-bg"],
+  ["completed", "success", "fi-rr-check-circle", "bg-badge-success-bg"],
+  ["received", "success", "fi-rr-check-circle", "bg-badge-success-bg"],
+  ["pending", "pending", "fi-rr-circle-dashed", "bg-status-warning-bg"],
+  ["on hold", "pending", "fi-rr-circle-dashed", "bg-status-warning-bg"],
+  ["on_hold", "pending", "fi-rr-circle-dashed", "bg-status-warning-bg"],
+  ["failed", "failed", "fi-rr-cross-circle", "bg-status-high-bg"],
+  ["cancelled", "subdued", "fi-rr-cross-circle", "bg-badge-neutral-bg"],
+] as const
+
+describe("getPaymentStatusBadge", () => {
+  it.each(PAYMENT_STATUSES)("%s → %s with %s", (status, variant, icon) => {
+    expect(getPaymentStatusBadge(status)).toEqual({ variant, icon })
+    expect(getPaymentStatusBadge(`  ${status.toUpperCase()} `)).toEqual({ variant, icon })
+  })
+
+  it.each(["Action required", "Awaiting payment", "No project share", ""])(
+    "%j is not mapped",
+    (status) => {
+      expect(getPaymentStatusBadge(status)).toBeUndefined()
+    }
+  )
 })
 
 describe("getPriorityStyle", () => {
@@ -118,6 +149,53 @@ describe("TicketStatusBadge", () => {
     const badge = screen.getByText("archived")
     expect(badge.className).toContain("bg-badge-neutral-bg")
     expect(badge.querySelector("i")).toBeNull()
+  })
+})
+
+describe("PaymentStatusBadge", () => {
+  it.each(PAYMENT_STATUSES)("%s renders the %s variant with %s", (status, _variant, icon, fill) => {
+    render(<PaymentStatusBadge status={status} data-testid="badge" />)
+    const badge = screen.getByTestId("badge")
+    expect(badge).toHaveClass(fill, "h-5", "px-2", "text-xs")
+    expect(badge).not.toHaveClass("text-ui")
+    expect(badge.firstElementChild).toHaveClass(icon)
+    expect(badge.firstElementChild).toHaveAttribute("aria-hidden", "true")
+    expect(badge).toHaveTextContent(/^on[ _]hold$/.test(status) ? "Pending" : status)
+  })
+
+  it("uses the label when one is passed", () => {
+    render(<PaymentStatusBadge status="completed" label="Received" />)
+    expect(screen.getByText("Received")).toHaveClass("bg-badge-success-bg")
+  })
+
+  it.each(["on hold", "on_hold", "On hold"])("%s always reads Pending", (status) => {
+    render(<PaymentStatusBadge status={status} label="On hold" />)
+    expect(screen.getByText("Pending")).toHaveClass("bg-status-warning-bg")
+    expect(screen.queryByText("On hold")).toBeNull()
+  })
+
+  it.each([
+    ["Action required", "action required"],
+    ["Awaiting payment", "pending"],
+    ["awaiting_payment", "pending"],
+    ["No project share", "no project share"],
+  ])("%s keeps the current markup without an icon", (status, colourKey) => {
+    render(
+      <>
+        <PaymentStatusBadge status={status} label="Actual" />
+        <Badge className={`${getStatusBadgeClass(colourKey)} flex items-center gap-1 w-fit text-ui px-3 py-1`}>
+          Expected
+        </Badge>
+      </>
+    )
+    const badge = screen.getByText("Actual")
+    expect(badge.className).toBe(screen.getByText("Expected").className)
+    expect(badge.firstElementChild).toBeNull()
+  })
+
+  it("defaults the fallback label to the status", () => {
+    render(<PaymentStatusBadge status="Action required" />)
+    expect(screen.getByText("Action required")).toHaveClass("bg-status-warning-bg")
   })
 })
 

@@ -62,6 +62,38 @@ export function getTicketStatusBadge(status: string): TicketStatusBadgeStyle {
   }
 }
 
+export interface PaymentStatusBadgeStyle {
+  variant: "success" | "pending" | "failed" | "subdued"
+  /** UIcons class shown before the label. */
+  icon: `fi-${string}`
+}
+
+/**
+ * Payment status → Badge variant + icon, matching the ticket badges (paid like
+ * Completed, cancelled like Cancelled, pending with the Unclaimed icon in
+ * yellow). Case-insensitive; undefined for statuses that keep the
+ * `getStatusBadgeClass` colours.
+ */
+export function getPaymentStatusBadge(status: string): PaymentStatusBadgeStyle | undefined {
+  switch (status.trim().toLowerCase()) {
+    case "paid":
+    case "paid out":
+    case "completed":
+    case "received":
+      return { variant: "success", icon: "fi-rr-check-circle" }
+    case "pending":
+    case "on hold":
+    case "on_hold":
+      return { variant: "pending", icon: "fi-rr-circle-dashed" }
+    case "failed":
+      return { variant: "failed", icon: "fi-rr-cross-circle" }
+    case "cancelled":
+      return { variant: "subdued", icon: "fi-rr-cross-circle" }
+    default:
+      return undefined
+  }
+}
+
 export type PriorityStyle =
   | { kind: "text"; className: string }
   | { kind: "badge"; variant: "urgent" }
