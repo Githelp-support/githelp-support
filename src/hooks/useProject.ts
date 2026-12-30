@@ -723,6 +723,25 @@ export function useCreateProjectFromGitHub() {
     });
 }
 
+/** The current user's active sandbox project id, or null. Always a fresh read. */
+export async function fetchOwnSandboxId(): Promise<string | null> {
+    const {
+        data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return null;
+
+    const { data, error } = await supabase
+        .from("projects")
+        .select("project_id")
+        .eq("created_by", user.id)
+        .eq("sandbox", true)
+        .is("deleted_at", null)
+        .limit(1);
+
+    if (error) throw error;
+    return data?.[0]?.project_id ?? null;
+}
+
 /**
  * Whether the current user already owns an active sandbox project. Used to
  * gate the "Try a sandbox" onboarding option (one sandbox per user).
@@ -730,23 +749,7 @@ export function useCreateProjectFromGitHub() {
 export function useHasSandbox() {
     return useQuery({
         queryKey: ["has-sandbox"],
-        queryFn: async (): Promise<boolean> => {
-            const {
-                data: { user },
-            } = await supabase.auth.getUser();
-            if (!user) return false;
-
-            const { data, error } = await supabase
-                .from("projects")
-                .select("project_id")
-                .eq("created_by", user.id)
-                .eq("sandbox", true)
-                .is("deleted_at", null)
-                .limit(1);
-
-            if (error) throw error;
-            return (data?.length ?? 0) > 0;
-        },
+        queryFn: async (): Promise<boolean> => (await fetchOwnSandboxId()) !== null,
         retry: false,
         staleTime: 1800000,
         refetchOnReconnect: false,

@@ -18,6 +18,7 @@ import {
   AUTH_CALLBACK_FAILURE_COPY,
   authCallbackFailure,
   handlesOwnOnboarding,
+  SANDBOX_SIGN_IN_PATH,
   signInRetryHref,
   type AuthCallbackFailure,
 } from "@/lib/sign-in-href"
@@ -100,10 +101,12 @@ export default function AuthConfirmedPage() {
       // check for pending helper invite by github_username and auto-accept.
       // Skip this block entirely for existing members so a stale invite
       // doesn't hijack every subsequent login, and when the user arrived
-      // from a specific invite link — that page accepts its own token.
+      // from a specific invite link — that page accepts its own token — or
+      // from the sandbox link, which promises a sandbox.
       const providers = (session.user.app_metadata?.providers as string[] | undefined) ?? []
       const cameFromInviteLink = !!requestedRedirect && requestedRedirect.startsWith("/invite/")
-      if (providers.includes("github") && !cameFromInviteLink) {
+      const cameFromSandboxLink = requestedRedirect === SANDBOX_SIGN_IN_PATH
+      if (providers.includes("github") && !cameFromInviteLink && !cameFromSandboxLink) {
         try {
           // Check if user is already an active member of any project
           const { data: existingMemberships } = await supabase
@@ -195,8 +198,8 @@ export default function AuthConfirmedPage() {
       return
     }
 
-    // Invite links and project landing pages handle onboarding themselves
-    // (accepting / requesting marks the account as onboarded), so go there
+    // Invite links, project landing pages and the sandbox link handle onboarding
+    // themselves (accepting / requesting / creating marks the account as onboarded), so go there
     // directly even for brand-new accounts instead of dropping the target.
     if (redirectTo && selfOnboarding) {
       router.push(redirectTo)
