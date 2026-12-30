@@ -112,7 +112,7 @@ export default function SandboxSignInPage() {
     <div className="relative isolate min-h-screen flex items-center justify-center bg-brand-primary p-4">
       <SandboxBackdrop />
       <div className="flex flex-col items-center gap-6 w-full max-w-md">
-        <Logo variant="dark" className="w-[50px] h-[50px] text-brand-primary" />
+        <Logo className="w-[50px] h-[50px]" />
         <Card className="w-full max-w-md">
           <CardHeader className="space-y-1">
             <CardTitle className="text-2xl font-medium text-center">
