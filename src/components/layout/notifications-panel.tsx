@@ -1,6 +1,6 @@
 "use client"
 import { Icon } from "@/components/ui/icon"
-import { safeInternalPath } from "@/lib/safe-redirect"
+import { notificationHref } from "@/lib/notification-href"
 import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation"
 import { useEffect, useState, useSyncExternalStore } from "react"
@@ -105,13 +105,8 @@ export function NotificationsPanel({
 
   const handleNotificationClick = (notification: Notification) => {
     onNotificationClick(notification)
-    if (notification.route) {
-      if (notificationType(notification) === "HELPER_REQUEST") {
-        router.push("/helpers?view=requests")
-      } else {
-        router.push(safeInternalPath(notification.route, "/notifications"))
-      }
-    }
+    const href = notificationHref(notification)
+    if (href) router.push(href)
     onClose()
   }
 
