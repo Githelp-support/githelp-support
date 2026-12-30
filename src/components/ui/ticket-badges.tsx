@@ -4,7 +4,9 @@ import { Badge } from "@/components/ui/badge"
 import { Icon } from "@/components/ui/icon"
 import {
   getCategoryDotClass,
+  getPaymentStatusBadge,
   getPriorityStyle,
+  getStatusBadgeClass,
   getTicketStatusBadge,
 } from "@/lib/status-colors"
 import { cn } from "@/lib/utils"
@@ -26,6 +28,39 @@ function TicketStatusBadge({
     <Badge variant={variant} {...props}>
       {icon && <Icon name={icon} size={3} />}
       {label ?? status}
+    </Badge>
+  )
+}
+
+/**
+ * Payment status badge: variant and icon from `getPaymentStatusBadge`, label
+ * defaults to the status. On hold always reads "Pending". Statuses without a
+ * mapping keep the `getStatusBadgeClass` colours and have no icon.
+ */
+function PaymentStatusBadge({
+  status,
+  label,
+  className,
+  ...props
+}: BadgeProps & { status: string; label?: React.ReactNode }) {
+  const key = status.trim().toLowerCase().replaceAll("_", " ")
+  const style = getPaymentStatusBadge(status)
+  if (!style) {
+    // getStatusBadgeClass does not know "Awaiting payment"; it shares the pending colours.
+    const colorClass = getStatusBadgeClass(key === "awaiting payment" ? "pending" : key)
+    return (
+      <Badge
+        className={cn(`${colorClass} flex items-center gap-1 w-fit text-ui px-3 py-1`, className)}
+        {...props}
+      >
+        {label ?? status}
+      </Badge>
+    )
+  }
+  return (
+    <Badge variant={style.variant} className={className} {...props}>
+      <Icon name={style.icon} size={3} />
+      {key === "on hold" ? "Pending" : (label ?? status)}
     </Badge>
   )
 }
@@ -69,4 +104,4 @@ function CategoryBadge({
   )
 }
 
-export { TicketStatusBadge, TicketPriority, CategoryBadge }
+export { TicketStatusBadge, PaymentStatusBadge, TicketPriority, CategoryBadge }

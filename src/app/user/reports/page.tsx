@@ -44,10 +44,10 @@ import {
   useExpandedRows,
 } from "@/components/reports/ticket-transactions"
 import { ILLUSTRATIVE_BUTTON_TOOLTIP } from "@/lib/constants"
-import { getStatusBadgeClass } from "@/lib/status-colors"
 import { cn } from "@/lib/utils"
 import { ListSkeleton } from "@/components/ui/skeleton"
 import { ListHeader, SortHeader, listRowClass } from "@/components/ui/list"
+import { PaymentStatusBadge } from "@/components/ui/ticket-badges"
 import { EmptyState } from "@/components/ui/empty-state"
 import { ErrorState } from "@/components/ui/error-state"
 
@@ -62,10 +62,9 @@ type SortField = "ticket" | "project" | "date" | "amount" | "status"
 type MonthlySortField = "period" | "tickets" | "amount"
 type SortDirection = "asc" | "desc"
 
-// Same Badge classes as the Admin reports page (src/app/reports/support/page.tsx):
-// default variant + design-token colours from getStatusBadgeClass.
-const statusBadgeClass = (label: string) =>
-  `${getStatusBadgeClass(label)} flex items-center gap-1 w-fit text-ui px-3 py-1`
+// The label PaymentStatusBadge displays: on hold reads "Pending", so both sort together.
+const displayedStatusLabel = (status: UserPaymentRow["displayStatus"]) =>
+  USER_PAYMENT_STATUS_LABELS[status === "on_hold" ? "pending" : status]
 
 // Each row (and each transaction line) is its own grid, so every column that must line up has a width that does not depend on the row's content.
 // Status: fixed, sized for the widest status badge ("Action required").
@@ -225,8 +224,8 @@ export default function UserReportsPage() {
           return compare(a.amountSmallestUnit, b.amountSmallestUnit, sortDirection)
         case "status":
           return compare(
-            USER_PAYMENT_STATUS_LABELS[a.displayStatus],
-            USER_PAYMENT_STATUS_LABELS[b.displayStatus],
+            displayedStatusLabel(a.displayStatus),
+            displayedStatusLabel(b.displayStatus),
             sortDirection,
           )
         default:
@@ -466,7 +465,7 @@ export default function UserReportsPage() {
                         <div className={cn("min-w-0 text-sm text-foreground truncate", BEFORE_AMOUNT_CLASS)}>{row.projectName}</div>
                         <div className="min-w-0 text-sm text-foreground whitespace-nowrap">{row.amount.replace(/^USD\s+/, "")}</div>
                         <div className="min-w-0">
-                          <Badge className={statusBadgeClass(row.status)}>{row.status}</Badge>
+                          <PaymentStatusBadge status={row.status} />
                         </div>
                         <div className="flex items-center justify-end">
                           <span title={ILLUSTRATIVE_BUTTON_TOOLTIP} className="inline-flex">
@@ -554,9 +553,7 @@ export default function UserReportsPage() {
                             )}
                           </div>
                           <div className="min-w-0">
-                            <Badge className={statusBadgeClass(USER_PAYMENT_STATUS_LABELS[row.displayStatus])}>
-                              {USER_PAYMENT_STATUS_LABELS[row.displayStatus]}
-                            </Badge>
+                            <PaymentStatusBadge status={USER_PAYMENT_STATUS_LABELS[row.displayStatus]} />
                           </div>
                           <div className="flex items-center justify-end">
                             <DropdownMenu>
@@ -633,9 +630,7 @@ export default function UserReportsPage() {
                                     {formatPaymentAmount(transaction.amountSmallestUnit, transaction.currency)}
                                   </span>
                                   <span className="min-w-0">
-                                    <Badge className={statusBadgeClass(USER_PAYMENT_STATUS_LABELS[transaction.displayStatus])}>
-                                      {USER_PAYMENT_STATUS_LABELS[transaction.displayStatus]}
-                                    </Badge>
+                                    <PaymentStatusBadge status={USER_PAYMENT_STATUS_LABELS[transaction.displayStatus]} />
                                   </span>
                                   {/* Wider than the kebab column: right-aligned, it extends left into the spacing before it. */}
                                   <span className="flex items-center justify-end [&>*]:shrink-0">
@@ -705,7 +700,7 @@ export default function UserReportsPage() {
                         <div className="col-span-2 text-sm text-foreground">{row.ticketCount}</div>
                         <div className="col-span-2 text-sm text-foreground">{row.amount.replace(/^USD\s+/, "")}</div>
                         <div className="col-span-2">
-                          <Badge className={statusBadgeClass("Paid")}>Paid</Badge>
+                          <PaymentStatusBadge status="Paid" />
                         </div>
                         <div className="col-span-2">
                           <span title={ILLUSTRATIVE_BUTTON_TOOLTIP} className="inline-flex">
@@ -741,7 +736,7 @@ export default function UserReportsPage() {
                           {formatPaymentAmount(row.amountSmallestUnit, row.currency)}
                         </div>
                         <div className="col-span-2">
-                          <Badge className={statusBadgeClass("Paid")}>Paid</Badge>
+                          <PaymentStatusBadge status="Paid" />
                         </div>
                         <div className="col-span-2">
                           <Button

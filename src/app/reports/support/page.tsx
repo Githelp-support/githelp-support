@@ -8,7 +8,7 @@ import { Header } from "@/components/layout/header"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Badge } from "@/components/ui/badge"
+import { PaymentStatusBadge } from "@/components/ui/ticket-badges"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,7 +16,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Icon } from "@/components/ui/icon"
-import { getStatusBadgeClass } from "@/lib/status-colors"
 import { getAvatarColorHexForId, SQUIRCLE_RADIUS } from "@/lib/constants"
 import { cn } from "@/lib/utils"
 import { usePaymentTransfers, usePayments, formatAmount, getHelperDisplayName, type PaymentTransfer } from "@/hooks/usePayments"
@@ -80,22 +79,9 @@ const stopRowNavigation = (event: SyntheticEvent) => event.stopPropagation()
 
 const OUTLINE_BUTTON_CLASS = "text-muted-foreground border-border hover:bg-muted bg-transparent"
 
-// Same Badge classes as User reports: design-token colours from getStatusBadgeClass.
-const statusBadgeClass = (label: string) =>
-  `${getStatusBadgeClass(label)} flex items-center gap-1 w-fit text-ui px-3 py-1`
-
-// "Received" and "Awaiting payment" are not known to getStatusBadgeClass,
-// so they use the key Monthly reports uses for the same meaning.
-const INCOME_BADGE_CLASS: Record<ProjectIncomeStatus, string> = {
-  received: statusBadgeClass("paid out"),
-  pending: statusBadgeClass("pending"),
-  no_share: statusBadgeClass("no project share"),
-  on_hold: statusBadgeClass("on hold"),
-  awaiting_payment: statusBadgeClass("pending"),
-  action_required: statusBadgeClass("action required"),
-  failed: statusBadgeClass("failed"),
-  cancelled: statusBadgeClass("cancelled"),
-}
+// The label PaymentStatusBadge displays: on hold reads "Pending", so both sort together.
+const displayedStatusLabel = (status: ProjectIncomeStatus) =>
+  PROJECT_INCOME_STATUS_LABELS[status === "on_hold" ? "pending" : status]
 
 const TICKET_PREVIEW_LENGTH = 15
 /** Start of the user's initial message: the first 15 characters followed by "..", or the whole text when it is no longer than that. */
@@ -298,7 +284,7 @@ export default function ReportsSupportPage() {
         case "income":
           return compare(a.projectIncomeSmallestUnit, b.projectIncomeSmallestUnit, direction)
         case "status":
-          return compare(PROJECT_INCOME_STATUS_LABELS[a.status], PROJECT_INCOME_STATUS_LABELS[b.status], direction)
+          return compare(displayedStatusLabel(a.status), displayedStatusLabel(b.status), direction)
         default:
           return 0
       }
@@ -582,9 +568,7 @@ export default function ReportsSupportPage() {
                           {formatPaymentAmount(row.projectIncomeSmallestUnit, row.currency)}
                         </div>
                         <div className="min-w-0">
-                          <Badge className={`${getStatusBadgeClass(row.allReceived ? "paid out" : "pending")} hover:opacity-90 text-ui px-3 py-1`}>
-                            {row.allReceived ? "Received" : "Pending"}
-                          </Badge>
+                          <PaymentStatusBadge status={row.allReceived ? "Received" : "Pending"} />
                         </div>
                         <div className="flex items-center justify-end">
                           <DropdownMenu>
@@ -713,7 +697,7 @@ export default function ReportsSupportPage() {
                           {formatPaymentAmount(row.projectIncomeSmallestUnit, row.currency)}
                         </div>
                         <div className="min-w-0">
-                          <Badge className={INCOME_BADGE_CLASS[row.status]}>{PROJECT_INCOME_STATUS_LABELS[row.status]}</Badge>
+                          <PaymentStatusBadge status={PROJECT_INCOME_STATUS_LABELS[row.status]} />
                         </div>
                         <div className="flex items-center justify-end">
                           <DropdownMenu>
@@ -786,7 +770,7 @@ export default function ReportsSupportPage() {
                                 {formatPaymentAmount(charge.projectIncomeSmallestUnit, charge.currency)}
                               </span>
                               <span className="min-w-0">
-                                <Badge className={INCOME_BADGE_CLASS[charge.status]}>{PROJECT_INCOME_STATUS_LABELS[charge.status]}</Badge>
+                                <PaymentStatusBadge status={PROJECT_INCOME_STATUS_LABELS[charge.status]} />
                               </span>
                               {/* Wider than the kebab column: right-aligned, it extends left into the spacing before it. */}
                               <span className="flex items-center justify-end [&>*]:shrink-0">
