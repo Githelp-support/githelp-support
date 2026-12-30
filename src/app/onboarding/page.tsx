@@ -47,15 +47,15 @@ import { SQUIRCLE_RADIUS } from "@/lib/constants"
  *        → (Admin / Helper: project name search)
  *             → match found:  Admin → "already on Githelp, ask to be invited"
  *                             Helper → project landing page (request to join)
- *             → no match:     Admin → confirm, then create (scratch / GitHub / sandbox)
+ *             → no match:     Admin → confirm, then create (scratch / GitHub)
  *                             Helper → "not on Githelp yet, reach out to the owners"
  *        → (Try a sandbox: demo project created right away, no name steps;
  *           only offered while the user has no sandbox)
  *
  * Existing members land here via the top bar ("+ Add new" / "+ New role")
  * with `?new=1`. The flow is the same except the User option is not offered:
- * everyone already has their private user context. The sandbox shortcut is
- * offered here too.
+ * everyone already has their private user context, and the sandbox shortcut
+ * sits under the buttons of the project-name step instead of the role step.
  */
 type OnboardingStep =
     | "role"
@@ -420,6 +420,25 @@ export default function OnboardingPage() {
         )
     }
 
+    // First-time users get this on the role step, existing members on the
+    // project-name step.
+    const sandboxOption = showSandboxOption && (
+        <>
+            <div className="flex items-center gap-3">
+                <span aria-hidden="true" className="h-px flex-1 bg-border-subtle" />
+                <p className="text-ui text-muted-foreground">Just want to try it out?</p>
+                <span aria-hidden="true" className="h-px flex-1 bg-border-subtle" />
+            </div>
+            <SandboxOptionCard
+                onSelect={handleCreateSandbox}
+                disabled={isCreating}
+                busy={pendingAction === "sandbox"}
+                showIcon={!isAddingRole}
+                className={isAddingRole ? "px-7" : undefined}
+            />
+        </>
+    )
+
     if (step === "role") {
         return (
             <div className="min-h-screen flex items-center justify-center bg-muted/50 p-4">
@@ -443,22 +462,7 @@ export default function OnboardingPage() {
                             showIcons={!isAddingRole}
                             className={isAddingRole ? "px-7" : undefined}
                         />
-                        {showSandboxOption && (
-                            <>
-                                <div className="flex items-center gap-3">
-                                    <span aria-hidden="true" className="h-px flex-1 bg-border-subtle" />
-                                    <p className="text-ui text-muted-foreground">Just want to try it out?</p>
-                                    <span aria-hidden="true" className="h-px flex-1 bg-border-subtle" />
-                                </div>
-                                <SandboxOptionCard
-                                    onSelect={handleCreateSandbox}
-                                    disabled={isCreating}
-                                    busy={pendingAction === "sandbox"}
-                                    showIcon={!isAddingRole}
-                                    className={isAddingRole ? "px-7" : undefined}
-                                />
-                            </>
-                        )}
+                        {!isAddingRole && sandboxOption}
                         {isAddingRole && (
                             <Button
                                 variant="ghost"
@@ -488,6 +492,7 @@ export default function OnboardingPage() {
                             size="sm"
                             className="w-fit -ml-2 mb-2"
                             onClick={() => setStep("role")}
+                            disabled={isCreating}
                         >
                             <Icon name="fi-rr-arrow-left" />
                             Back
@@ -515,6 +520,7 @@ export default function OnboardingPage() {
                                             handleProjectNameNext()
                                         }
                                     }}
+                                    disabled={isCreating}
                                     autoFocus
                                     className="pl-9"
                                 />
@@ -554,6 +560,7 @@ export default function OnboardingPage() {
                                                     key={match.project_id}
                                                     type="button"
                                                     onClick={() => handleSelectMatch(match)}
+                                                    disabled={isCreating}
                                                     aria-pressed={isSelected}
                                                     className={`w-full flex items-center gap-3 p-3 rounded-lg border text-left transition-colors ${
                                                         isSelected
@@ -593,13 +600,14 @@ export default function OnboardingPage() {
                             <Button
                                 onClick={() => setStep("role")}
                                 variant="outline"
+                                disabled={isCreating}
                                 className="flex-1"
                             >
                                 Back
                             </Button>
                             <Button
                                 onClick={handleProjectNameNext}
-                                disabled={!trimmedName || (showShortAlternatives && isSearchingProjects)}
+                                disabled={isCreating || !trimmedName || (showShortAlternatives && isSearchingProjects)}
                                 variant="brand" className="flex-1"
                             >
                                 {selectedMatch
@@ -611,6 +619,7 @@ export default function OnboardingPage() {
                                       : "Next"}
                             </Button>
                         </div>
+                        {isAddingRole && sandboxOption}
                     </CardContent>
                 </Card>
             </div>
@@ -863,14 +872,6 @@ export default function OnboardingPage() {
                                 </div>
                             </div>
                         </Button>
-
-                        {showSandboxOption && (
-                            <SandboxOptionCard
-                                onSelect={handleCreateSandbox}
-                                disabled={isCreating}
-                                busy={pendingAction === "sandbox"}
-                            />
-                        )}
                     </CardContent>
                 </Card>
             </div>

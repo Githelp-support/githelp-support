@@ -59,9 +59,24 @@ import OnboardingPage from "./page"
 const WELCOME_TITLE = "Welcome to Githelp! How will you use it?"
 const ADD_ROLE_TITLE = "Add a new role"
 
+const PROJECT_NAME_TITLE = "What is the name of the project?"
+
 const screens = [
-  { name: "welcome", query: "", title: WELCOME_TITLE, roles: ["Admin", "Helper", "User"], isMember: false },
-  { name: "add a new role", query: "new=1", title: ADD_ROLE_TITLE, roles: ["Admin", "Helper"], isMember: true },
+  { name: "welcome", query: "", title: WELCOME_TITLE, controls: ["Admin", "Helper", "User"], isMember: false },
+  {
+    name: "existing member's admin project name",
+    query: "new=1&role=admin",
+    title: PROJECT_NAME_TITLE,
+    controls: ["Back", "Next"],
+    isMember: true,
+  },
+  {
+    name: "existing member's helper project name",
+    query: "new=1&role=helper",
+    title: PROJECT_NAME_TITLE,
+    controls: ["Back", "Next"],
+    isMember: true,
+  },
 ]
 
 /** Renders the page and lets the session check in its mount effect settle. */
@@ -89,6 +104,12 @@ async function renderPage({ query = "", isMember = false } = {}) {
 const sandboxCard = () => screen.getByRole("button", { name: /^Try a sandbox/ })
 const querySandboxCard = () => screen.queryByRole("button", { name: /^Try a sandbox/ })
 const roleCard = (title: string) => screen.getByRole("button", { name: new RegExp(`^${title}`) })
+const controlsNamed = (name: string) => screen.getAllByRole("button", { name: new RegExp(`^${name}`) })
+/** Fills in the name on the project-name step, so that Next is enabled. */
+const enterProjectName = () => {
+  const input = screen.queryByLabelText("Project name")
+  if (input) fireEvent.change(input, { target: { value: "My project" } })
+}
 const spinnerIn = (element: HTMLElement) => element.querySelector(".animate-spin")
 
 describe("OnboardingPage sandbox option", () => {
@@ -104,7 +125,7 @@ describe("OnboardingPage sandbox option", () => {
     vi.restoreAllMocks()
   })
 
-  describe.each(screens)("on the $name screen", ({ query, title, roles, isMember }) => {
+  describe.each(screens)("on the $name screen", ({ query, title, controls, isMember }) => {
     it("is offered when the user has no sandbox", async () => {
       await renderPage({ query, isMember })
 
@@ -141,15 +162,16 @@ describe("OnboardingPage sandbox option", () => {
     it("shows the spinner on the sandbox card only and disables the other options while creating", async () => {
       createSandbox.mockReturnValue(new Promise(() => {}))
       await renderPage({ query, isMember })
+      enterProjectName()
       expect(spinnerIn(sandboxCard())).toBeNull()
 
       fireEvent.click(sandboxCard())
 
       expect(spinnerIn(sandboxCard())).toBeInTheDocument()
       expect(sandboxCard()).toBeDisabled()
-      for (const role of roles) {
-        expect(roleCard(role)).toBeDisabled()
-        expect(spinnerIn(roleCard(role))).toBeNull()
+      for (const control of controls.flatMap(controlsNamed)) {
+        expect(control).toBeDisabled()
+        expect(spinnerIn(control)).toBeNull()
       }
       expect(push).not.toHaveBeenCalled()
     })
@@ -158,12 +180,13 @@ describe("OnboardingPage sandbox option", () => {
       vi.spyOn(console, "error").mockImplementation(() => {})
       createSandbox.mockRejectedValue(new Error("Sandbox quota reached"))
       await renderPage({ query, isMember })
+      enterProjectName()
       fireEvent.click(sandboxCard())
 
       await waitFor(() => expect(toastError).toHaveBeenCalledWith("Sandbox quota reached"))
       await waitFor(() => expect(sandboxCard()).toBeEnabled())
       expect(spinnerIn(sandboxCard())).toBeNull()
-      for (const role of roles) expect(roleCard(role)).toBeEnabled()
+      for (const control of controls.flatMap(controlsNamed)) expect(control).toBeEnabled()
       expect(enterProject).not.toHaveBeenCalled()
       expect(push).not.toHaveBeenCalled()
     })
@@ -179,18 +202,31 @@ describe("OnboardingPage sandbox option", () => {
     }
   })
 
-  it("is still available in the admin project creation step", async () => {
-    await renderPage()
+  it("moves from the add a new role screen to the project name step for existing members", async () => {
+    await renderPage({ query: "new=1", isMember: true })
+    expect(screen.getByText(ADD_ROLE_TITLE)).toBeInTheDocument()
+    expect(querySandboxCard()).not.toBeInTheDocument()
+
     fireEvent.click(roleCard("Admin"))
-    fireEvent.change(screen.getByLabelText("Project name"), { target: { value: "My project" } })
+
+    expect(screen.getByText(PROJECT_NAME_TITLE)).toBeInTheDocument()
+    const next = screen.getByRole("button", { name: "Next" })
+    expect(next.compareDocumentPosition(sandboxCard())).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it.each([
+    { name: "new users", query: "", isMember: false, onNameStep: false },
+    { name: "existing members", query: "new=1", isMember: true, onNameStep: true },
+  ])("is not offered in the project creation step for $name", async ({ query, isMember, onNameStep }) => {
+    await renderPage({ query, isMember })
+    fireEvent.click(roleCard("Admin"))
+    expect(querySandboxCard() !== null).toBe(onNameStep)
+
+    enterProjectName()
     fireEvent.click(screen.getByRole("button", { name: "Next" }))
     fireEvent.click(screen.getByRole("button", { name: "Yes, create the project" }))
 
     expect(screen.getByText("Create My project")).toBeInTheDocument()
-    fireEvent.click(sandboxCard())
-
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/"))
-    expect(createSandbox).toHaveBeenCalledTimes(1)
-    expect(enterProject).toHaveBeenCalledWith("sandbox-1", "admin")
+    expect(querySandboxCard()).not.toBeInTheDocument()
   })
 })
