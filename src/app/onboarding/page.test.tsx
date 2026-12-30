@@ -169,6 +169,16 @@ describe("OnboardingPage sandbox option", () => {
     })
   })
 
+  it("shows the sidebar's role icons on the welcome screen", async () => {
+    await renderPage()
+
+    for (const [title, role] of [["Admin", "admin"], ["Helper", "helper"], ["User", "user"]]) {
+      expect(
+        roleCard(title).querySelector(`[data-slot="role-icon"] [data-role-glyph="${role}"]`),
+      ).toBeInTheDocument()
+    }
+  })
+
   it("is still available in the admin project creation step", async () => {
     await renderPage()
     fireEvent.click(roleCard("Admin"))

@@ -201,11 +201,12 @@ const ROLE_GLYPH_SIZE: Record<string, string> = {
   "w-[22px] h-[22px]": "size-3.5",
   "w-6 h-6": "size-4",
   "w-7 h-7": "size-3.5",
+  "w-8 h-8": "size-5",
 }
 
 // Role tile: the project avatar's squircle container, white with a dark glyph.
 // The hairline keeps the white tile readable on the near-white sidebar.
-const RoleIcon = ({ role, size = "w-[22px] h-[22px]" }: { role: UserRole; size?: string }) => (
+export const RoleIcon = ({ role, size = "w-[22px] h-[22px]" }: { role: UserRole; size?: string }) => (
   <span
     data-slot="role-icon"
     className={`${size} ${sizeRadiusMap[size] || squircleRadiusClass(0)} shrink-0 flex items-center justify-center border border-border-avatar bg-card text-foreground`}

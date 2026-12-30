@@ -3,7 +3,7 @@
 import type { ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { Loader2 } from "lucide-react"
-import { Icon, type IconProps } from "@/components/ui/icon"
+import { RoleIcon } from "@/components/layout/workspace-switchers"
 import { cn } from "@/lib/utils"
 import type { UserRole } from "@/contexts/user-context"
 
@@ -16,28 +16,24 @@ export const ROLE_OPTIONS: {
     role: UserRole
     title: string
     description: string
-    icon: IconProps["name"]
 }[] = [
     {
         role: "admin",
         title: "Admin",
         description:
             "I own or maintain a project and want to offer support for it on Githelp. Admins create the project, invite helpers, set prices and manage tickets.",
-        icon: "fi-rr-shield",
     },
     {
         role: "helper",
         title: "Helper",
         description:
             "I know a project well and want to help its users and get paid for it. Helpers join an existing project and pick up support tickets.",
-        icon: "fi-rr-wrench-simple",
     },
     {
         role: "user",
         title: "User",
         description:
             "I need help with a project. Users browse projects on Githelp and open support tickets that the project's helpers answer.",
-        icon: "fi-rr-life-ring",
     },
 ]
 
@@ -78,7 +74,7 @@ export function RoleOptionCards({
                         variant="outline"
                     >
                         <div className="flex items-start gap-3 w-full">
-                            {showIcons && <Icon name={option.icon} size={6} className="mt-0.5 text-brand-primary" />}
+                            {showIcons && <RoleIcon role={option.role} size="w-8 h-8" />}
                             <div className="flex-1">
                                 <div className="font-subtitle text-lg text-foreground">{option.title}</div>
                                 <div className="text-sm font-normal text-muted-foreground mt-1">{option.description}</div>
