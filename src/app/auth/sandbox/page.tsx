@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
+import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
@@ -18,6 +19,20 @@ import { supabase } from "@/lib/supabase/client"
 import { hasSignedInSession } from "@/lib/supabase/auth-state"
 
 type View = "checking" | "sign-in" | "entering" | "error"
+
+/** Decorative full-bleed photo; the parent must be `relative isolate`. */
+function SandboxBackdrop() {
+  return (
+    <Image
+      src="/images/backdrop-2-deep.png"
+      alt=""
+      fill
+      preload
+      sizes="100vw"
+      className="-z-10 object-cover"
+    />
+  )
+}
 
 /**
  * Shareable invite to try Githelp in a sandbox. Signed-out visitors get the
@@ -79,20 +94,25 @@ export default function SandboxSignInPage() {
   if (view === "checking" || view === "entering") {
     return (
       <div
-        className="min-h-screen flex flex-col items-center justify-center gap-3 bg-page-muted p-4"
+        className="relative isolate min-h-screen flex flex-col items-center justify-center gap-3 bg-brand-primary p-4"
         role="status"
         aria-busy="true"
       >
-        <Loader label={view === "entering" ? "Setting up your sandbox" : undefined} />
-        {view === "entering" && <p className="text-sm text-muted-foreground">Setting up your sandbox…</p>}
+        <SandboxBackdrop />
+        <Loader
+          className="text-brand-foreground"
+          label={view === "entering" ? "Setting up your sandbox" : undefined}
+        />
+        {view === "entering" && <p className="text-sm text-brand-foreground">Setting up your sandbox…</p>}
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-page-muted p-4">
+    <div className="relative isolate min-h-screen flex items-center justify-center bg-brand-primary p-4">
+      <SandboxBackdrop />
       <div className="flex flex-col items-center gap-6 w-full max-w-md">
-        <Logo className="w-[50px] h-[50px]" />
+        <Logo variant="dark" className="w-[50px] h-[50px] text-brand-primary" />
         <Card className="w-full max-w-md">
           <CardHeader className="space-y-1">
             <CardTitle className="text-2xl font-medium text-center">
