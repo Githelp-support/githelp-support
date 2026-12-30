@@ -12,8 +12,8 @@ import { FormField } from "@/components/ui/form-field"
 import { DrawerPanel } from "@/components/ui/drawer-panel"
 import { Loader } from "@/components/ui/loader"
 import { Icon } from "@/components/ui/icon"
+import { ProfileAvatar } from "@/components/ui/profile-avatar"
 import { toast } from "sonner"
-import Image from "next/image"
 import { supabase } from "@/lib/supabase/client"
 import {
   useListRepoContributors,
@@ -386,13 +386,7 @@ export function AddHelperDrawer({
                           }`}
                           onClick={() => toggleContributor(c.login)}
                         >
-                          <Image
-                            src={c.avatar_url}
-                            alt={c.login}
-                            width={28}
-                            height={28}
-                            className="rounded-full"
-                          />
+                          <ProfileAvatar id={c.login} name={c.login} avatarUrl={c.avatar_url} size="sm" />
                           <span className="font-medium text-sm">{c.login}</span>
                           <span className="text-xs text-muted-foreground">({c.contributions} contributions)</span>
                         </div>
