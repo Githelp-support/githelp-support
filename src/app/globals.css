@@ -119,6 +119,8 @@
   --shadow-popover: 0 4px 12px rgba(134, 140, 152, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.04);
   --shadow-modal: 0 12px 40px rgba(134, 140, 152, 0.28), 0 0 0 1px rgba(0, 0, 0, 0.04);
   --shadow-tab: 0 0 7px rgba(134, 140, 152, 0.3);
+  /* Gradients */
+  --background-image-sandbox-banner: var(--sandbox-banner-gradient);
   /* Motion: quick, purposeful, never bouncy */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
@@ -459,6 +461,8 @@
   --surface-hover: rgba(0, 0, 0, 0.04);
   --surface-active: rgba(0, 0, 0, 0.08);
   --support-header: #2d2a49;
+  /* Sandbox banner: same dark gradient in both themes (no .dark entry) */
+  --sandbox-banner-gradient: linear-gradient(90deg, #141319 0%, #18162A 55%, #1B1830 100%);
   /* Motion tokens */
   --duration-fast: 120ms;
   --duration-base: 180ms;
