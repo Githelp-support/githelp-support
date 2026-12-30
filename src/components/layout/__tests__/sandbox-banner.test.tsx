@@ -47,10 +47,9 @@ describe("SandboxBanner", () => {
     expect(container).toHaveTextContent(
       "You are exploring a sandbox project. Data here is for demo purposes only."
     )
-    expect(screen.getByRole("link", { name: "Set up your project" })).toHaveAttribute(
-      "href",
-      "/onboarding?new=1&role=admin"
-    )
+    const link = screen.getByRole("link", { name: "Set up your project" })
+    expect(link).toHaveAttribute("href", "/onboarding?new=1&role=admin")
+    expect(link.lastElementChild).toHaveClass("fi-rr-arrow-right")
   })
 
   it("keeps the setup link but hides Exit sandbox when there are other active projects", () => {

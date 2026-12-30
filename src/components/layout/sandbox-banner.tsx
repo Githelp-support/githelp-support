@@ -29,9 +29,10 @@ export function SandboxBanner() {
       <div className="flex shrink-0 items-center gap-4">
         <Link
           href="/onboarding?new=1&role=admin"
-          className="shrink-0 whitespace-nowrap rounded-sm font-medium text-white outline-none transition-colors duration-fast ease-out hover:text-white/80 focus-visible:ring-2 focus-visible:ring-white/40 dark:text-inherit dark:hover:text-amber-50"
+          className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-sm font-medium text-white outline-none transition-colors duration-fast ease-out hover:text-white/80 focus-visible:ring-2 focus-visible:ring-white/40 dark:text-inherit dark:hover:text-amber-50"
         >
           Set up your project
+          <Icon name="fi-rr-arrow-right" />
         </Link>
         {hasOnlySandbox && (
           <Button
