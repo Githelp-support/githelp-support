@@ -8,15 +8,20 @@ export function signInHref(redirectTo: string, opts: { support?: boolean } = {})
   return opts.support ? `${base}&skipOnboarding=true` : base
 }
 
+/** Shareable "try the sandbox" sign-in page; creates the sandbox once signed in. */
+export const SANDBOX_SIGN_IN_PATH = "/auth/sandbox"
+
 export function isSupportRoute(pathname: string | null | undefined): boolean {
   return !!pathname && (pathname === "/support" || pathname.startsWith("/support/") || pathname.startsWith("/support?"))
 }
 
 /**
  * Back to sign-in after a sign-in that didn't land (cancelled OAuth, still a
- * guest): keeps the original destination and the support-customer flag.
+ * guest): keeps the original destination and the support-customer flag. The
+ * sandbox page has its own sign-in options, so those visitors return there.
  */
 export function signInRetryHref(redirectTo: string | null | undefined, skipOnboarding: boolean): string {
+  if (redirectTo === SANDBOX_SIGN_IN_PATH) return SANDBOX_SIGN_IN_PATH
   if (!redirectTo) return skipOnboarding ? "/auth/signin?skipOnboarding=true" : "/auth/signin"
   return signInHref(redirectTo, { support: skipOnboarding })
 }
@@ -69,11 +74,11 @@ export const AUTH_CALLBACK_FAILURE_COPY: Record<Exclude<AuthCallbackFailure, "ca
 
 /**
  * Pages that run their own onboarding (accepting an invite / requesting to
- * join a project marks the user as onboarded). New accounts heading there
+ * join a project / creating a sandbox marks the user as onboarded). New accounts heading there
  * must not be diverted, e.g. into the generic wizard or an adoption landing.
  */
 export const handlesOwnOnboarding = (path: string | null | undefined): boolean =>
-  !!path && (path.startsWith("/invite/") || path.startsWith("/projects/"))
+  !!path && (path.startsWith("/invite/") || path.startsWith("/projects/") || path === SANDBOX_SIGN_IN_PATH)
 
 /** Sign-in page subtitle: visitors coming from a support page are customers, not admins/helpers. */
 export function signInSubtitle(fromSupport: boolean): string {
