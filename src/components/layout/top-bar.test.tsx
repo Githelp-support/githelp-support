@@ -72,8 +72,8 @@ describe("TopBar", () => {
     expect(container.firstChild).toBeNull()
   })
 
-  it("renders null on the role chooser route", () => {
-    usePathname.mockReturnValue("/auth/role")
+  it.each(["/auth/signin", "/auth/confirmed", "/auth/role"])("renders null for a signed-in user on %s", (route) => {
+    usePathname.mockReturnValue(route)
     const { container } = render(<TopBar />)
     expect(container.firstChild).toBeNull()
   })
