@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { safeInternalPath } from "@/lib/safe-redirect"
+import { notificationHref } from "@/lib/notification-href"
 import { useRouter } from "next/navigation"
 import { Icon } from "@/components/ui/icon"
 import { Button } from "@/components/ui/button"
@@ -49,13 +49,8 @@ export default function NotificationsPage() {
     if (!notification.is_read) {
       await markNotificationRead.mutateAsync(notification.id)
     }
-    if (notification.route) {
-      if (notificationType(notification) === "HELPER_REQUEST") {
-        router.push("/helpers?view=requests")
-      } else {
-        router.push(safeInternalPath(notification.route, "/notifications"))
-      }
-    }
+    const href = notificationHref(notification)
+    if (href) router.push(href)
   }
 
   return (

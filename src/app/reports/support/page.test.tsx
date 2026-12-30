@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { render, screen, fireEvent, within } from "@testing-library/react"
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react"
 import type { ReactNode } from "react"
 import type { Payment, PaymentTransfer } from "@/hooks/usePayments"
 import type { ReportDocument } from "@/lib/report-export"
@@ -16,9 +16,31 @@ vi.mock("@/hooks/useProject", () => ({
 }))
 
 const push = vi.fn()
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push }),
-}))
+// Like Next's router, useSearchParams follows history.pushState as well as back/forward.
+vi.mock("next/navigation", async () => {
+  const { useMemo, useSyncExternalStore } = await import("react")
+  const listeners = new Set<() => void>()
+  const notify = () => listeners.forEach((listener) => listener())
+  const pushState = window.history.pushState.bind(window.history)
+  window.history.pushState = (...args) => {
+    pushState(...args)
+    notify()
+  }
+  window.addEventListener("popstate", notify)
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener)
+    return () => {
+      listeners.delete(listener)
+    }
+  }
+  return {
+    useRouter: () => ({ push }),
+    useSearchParams: () => {
+      const search = useSyncExternalStore(subscribe, () => window.location.search)
+      return useMemo(() => new URLSearchParams(search), [search])
+    },
+  }
+})
 
 const usePayments = vi.fn()
 const usePaymentTransfers = vi.fn()
@@ -213,9 +235,94 @@ function openMenu(trigger: HTMLElement) {
 
 describe("ReportsSupportPage", () => {
   beforeEach(() => {
+    window.history.replaceState({}, "", "/reports/support")
     push.mockClear()
     downloadReportPdf.mockClear()
     mockData([sepPayment(), augPayment()])
+  })
+
+  describe("tab in the URL", () => {
+    const visit = (url: string) => window.history.replaceState({}, "", url)
+    /** What a click on a link or notification to this page does while it is already open. */
+    const navigate = (url: string) => act(() => window.history.pushState({}, "", url))
+    const augustCheckbox = () => screen.getByRole("checkbox", { name: "Select August 2026" })
+
+    it("?tab=helpers shows helper payouts when the payments list is empty", () => {
+      mockData([])
+      visit("/reports/support?tab=helpers")
+      render(<ReportsSupportPage />)
+
+      expect(helperRow("Aug Helper", "August 2026")).toBeInTheDocument()
+      expect(screen.getByRole("combobox")).toHaveTextContent("All")
+    })
+
+    it("?tab=tickets opens the Tickets tab", () => {
+      visit("/reports/support?tab=tickets")
+      render(<ReportsSupportPage />)
+
+      expect(ticketRow("1111111")).toBeInTheDocument()
+    })
+
+    it("an unknown tab falls back to Monthly reports", () => {
+      visit("/reports/support?tab=unknown")
+      render(<ReportsSupportPage />)
+
+      expect(monthRow("August 2026")).toBeInTheDocument()
+    })
+
+    it("clicking a tab updates the tab param and keeps the other params", () => {
+      visit("/reports/support?ref=email")
+      render(<ReportsSupportPage />)
+
+      openHelpersTab()
+      expect(window.location.search).toBe("?ref=email&tab=helpers")
+      openTicketsTab()
+      expect(window.location.search).toBe("?ref=email&tab=tickets")
+      fireEvent.click(screen.getByRole("button", { name: "Monthly reports" }))
+      expect(window.location.search).toBe("?ref=email")
+    })
+
+    it("clicking the tab that is already open adds no history entry", () => {
+      visit("/reports/support?tab=helpers")
+      render(<ReportsSupportPage />)
+      const entries = window.history.length
+
+      openHelpersTab()
+
+      expect(window.history.length).toBe(entries)
+    })
+
+    it("navigating to ?tab=helpers while on the page opens the Helpers tab", () => {
+      render(<ReportsSupportPage />)
+
+      navigate("/reports/support?tab=helpers")
+
+      expect(helperRow("Aug Helper", "August 2026")).toBeInTheDocument()
+    })
+
+    it("clears the selection when navigation changes the tab", () => {
+      render(<ReportsSupportPage />)
+      fireEvent.click(augustCheckbox())
+      expect(augustCheckbox()).toBeChecked()
+
+      navigate("/reports/support?tab=helpers")
+      navigate("/reports/support")
+
+      expect(augustCheckbox()).not.toBeChecked()
+    })
+
+    it("clears the selection when the browser's back button changes the tab", async () => {
+      visit("/reports/support?tab=helpers")
+      render(<ReportsSupportPage />)
+      fireEvent.click(screen.getByRole("button", { name: "Monthly reports" }))
+      fireEvent.click(augustCheckbox())
+      expect(augustCheckbox()).toBeChecked()
+
+      act(() => window.history.back())
+      await waitFor(() => expect(helperRow("Aug Helper", "August 2026")).toBeInTheDocument())
+      act(() => window.history.forward())
+      await waitFor(() => expect(augustCheckbox()).not.toBeChecked())
+    })
   })
 
   describe("period filter", () => {

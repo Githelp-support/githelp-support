@@ -3,7 +3,7 @@
 import { useState, useMemo, type SyntheticEvent } from "react"
 import { formatDate } from "@/lib/format"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { Header } from "@/components/layout/header"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -202,10 +202,19 @@ function ReceiptMenuItem({ url }: { url: string | null }) {
 
 export default function ReportsSupportPage() {
   const router = useRouter()
-  const [activeTab, setActiveTabState] = useState<Tab>("monthly")
+  const searchParams = useSearchParams()
+  // Derived from the URL, so links and back/forward open the right tab.
+  const tabParam = searchParams.get("tab")
+  const activeTab: Tab = tabParam === "tickets" || tabParam === "helpers" ? tabParam : "monthly"
   // "all", "current", or a month label from `monthOptions` (Radix Select items cannot have an empty value)
   const [selectedPeriod, setSelectedPeriod] = useState("all")
   const [selectedRows, setSelectedRows] = useState<string[]>([])
+  // Clear the selection however the tab changed (click, link or back/forward).
+  const [selectionTab, setSelectionTab] = useState<Tab>(activeTab)
+  if (selectionTab !== activeTab) {
+    setSelectionTab(activeTab)
+    setSelectedRows([])
+  }
   const [monthlySort, setMonthlySort] = useState<{ field: MonthlySortField | null; direction: SortDirection }>({ field: null, direction: "asc" })
   const [ticketsSort, setTicketsSort] = useState<{ field: TicketsSortField | null; direction: SortDirection }>({ field: null, direction: "asc" })
   const [helpersSort, setHelpersSort] = useState<{ field: HelpersSortField | null; direction: SortDirection }>({ field: null, direction: "asc" })
@@ -213,7 +222,14 @@ export default function ReportsSupportPage() {
   const { isExpanded, toggle } = useExpandedRows()
 
   const setActiveTab = (tab: Tab) => {
-    setActiveTabState(tab)
+    const url = new URL(window.location.href)
+    if (tab === "monthly") {
+      url.searchParams.delete("tab")
+    } else {
+      url.searchParams.set("tab", tab)
+    }
+    // No duplicate history entry when the tab is already open.
+    if (url.href !== window.location.href) window.history.pushState({}, "", url.toString())
     setSelectedRows([])
   }
 
